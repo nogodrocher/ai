@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SD-Turbo Local — Локальный ИИ-генератор в браузере</title>
+  <style>
+    :root {
+      --md-surface: #1A0708;
+      --md-surface-container-low: #23090A;
+      --md-surface-container: #310E11;
+      --md-surface-container-high: #421518;
+      --md-surface-container-highest: #521B1F;
+      --md-primary: #FF8A6B;
+      --md-on-primary: #4A1105;
+      --md-primary-container: #74232A;
+      --md-on-primary-container: #FFDAD2;
+      --md-secondary-container: #5A2226;
+      --md-on-secondary-container: #F7D3CE;
+      --md-on-surface: #FCEAE6;
+      --md-on-surface-variant: #D7B8B2;
+      --md-outline: #8D6A65;
+      --md-error-container: #631922;
+      --md-on-error-container: #FFDAD6;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --decel: cubic-bezier(0.2, 0.9, 0.2, 1);
+      --radius-outer: 24px;
+      --radius-inner: 6px;
+      --gap-seg: 3px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--md-surface);
+      color: var(--md-on-surface);
+      font-family: "Google Sans Flex", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px 14px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      position: relative;
+      display: grid;
+      place-items: center;
+      color: var(--md-on-primary);
+    }
+
+    .brand-badge svg.shape-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      fill: var(--md-primary);
+    }
+
+    .brand-badge svg.icon-fg {
+      position: relative;
+      z-index: 1;
+      width: 22px;
+      height: 22px;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-text p {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--md-on-surface-variant);
+    }
+
+    .hw-readout {
+      font-size: 0.78rem;
+      color: var(--md-on-surface-variant);
+      background: var(--md-surface-container);
+      padding: 7px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (min-width: 820px) {
+      .workspace {
+        grid-template-columns: minmax(320px, 420px) 1fr;
+        gap: 20px;
+      }
+      .preview-column {
+        position: sticky;
+        top: 16px;
+      }
+    }
+
+    .seg-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-seg);
+    }
+
+    .seg-card {
+      background: var(--md-surface-container);
+      padding: 16px;
+      border-radius: var(--radius-inner);
+    }
+
+    .seg-card:first-child {
+      border-top-left-radius: var(--radius-outer);
+      border-top-right-radius: var(--radius-outer);
+    }
+
+    .seg-card:last-child {
+      border-bottom-left-radius: var(--radius-outer);
+      border-bottom-right-radius: var(--radius-outer);
+    }
+
+    /* Preview Stage */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #140506;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #previewImg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    #previewImg.visible {
+      display: block;
+    }
+
+    .stage-empty {
+      padding: 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--md-on-surface-variant);
+    }
+
+    .stage-empty svg {
+      width: 38px;
+      height: 38px;
+      color: var(--md-primary);
+      opacity: 0.85;
+    }
+
+    .stage-empty strong {
+      color: var(--md-on-surface);
+      font-size: 0.96rem;
+    }
+
+    .stage-empty span {
+      font-size: 0.8rem;
+      max-width: 280px;
+      line-height: 1.45;
+    }
+
+    .stage-progress {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 5px;
+      background: rgba(255, 138, 107, 0.16);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .stage-progress.active {
+      opacity: 1;
+    }
+
+    .stage-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--md-primary);
+      transition: width 0.2s linear;
+    }
+
+    /* Telemetry */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .tele-cell {
+      background: var(--md-surface-container-high);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tele-label {
+      font-size: 0.7rem;
+      color: var(--md-on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .tele-val {
+      font-size: 0.88rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--md-on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Buttons */
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+    }
+
+    .ram-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-radius: 999px;
+      padding: 13px 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.28s var(--spring), background-color 0.2s var(--decel), border-radius 0.25s var(--spring), opacity 0.2s ease;
+      user-select: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn:not(:disabled):active {
+      transform: scale(0.95);
+      border-radius: 16px;
+    }
+
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: var(--md-primary);
+      color: var(--md-on-primary);
+    }
+
+    .btn-primary:not(:disabled):hover {
+      background: #ff9c82;
+    }
+
+    .btn-tonal {
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+    }
+
+    .btn-tonal:not(:disabled):hover {
+      background: #882b33;
+    }
+
+    .btn-surface {
+      background: var(--md-surface-container-high);
+      color: var(--md-on-surface);
+    }
+
+    .btn-surface:not(:disabled):hover {
+      background: var(--md-surface-container-highest);
+    }
+
+    .btn-icon {
+      padding: 13px;
+      width: 46px;
+      height: 46px;
+    }
+
+    /* Native MD3 Outlined Text Field */
+    .md-field {
+      position: relative;
+      width: 100%;
+    }
+
+    .md-field textarea,
+    .md-field input[type="number"] {
+      width: 100%;
+      background: transparent;
+      color: var(--md-on-surface);
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      padding: 14px 16px;
+      border: 1px solid var(--md-outline);
+      border-radius: 14px;
+      outline: none;
+      resize: none;
+      overflow: hidden;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .md-field textarea:focus,
+    .md-field input:focus {
+      border-color: var(--md-primary);
+      box-shadow: inset 0 0 0 1px var(--md-primary);
+    }
+
+    .md-field label {
+      position: absolute;
+      left: 12px;
+      top: 0;
+      transform: translateY(-50%);
+      background: var(--md-surface-container);
+      padding: 0 6px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+      pointer-events: none;
+      transition: color 0.18s ease;
+    }
+
+    .md-field:focus-within label {
+      color: var(--md-primary);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      border: none;
+      background: var(--md-surface-container-high);
+      color: var(--md-on-secondary-container);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.25s var(--spring), background-color 0.18s ease;
+    }
+
+    .chip:hover {
+      background: var(--md-surface-container-highest);
+    }
+
+    .chip:active {
+      transform: scale(0.94);
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--md-on-surface-variant);
+      margin: 0 0 10px;
+      letter-spacing: 0.02em;
+    }
+
+    .seg-buttons {
+      display: grid;
+      gap: 3px;
+    }
+
+    .seg-buttons.cols-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .seg-buttons.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .seg-btn {
+      border: none;
+      background: var(--md-surface-container-high);
+      color: var(--md-on-surface-variant);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 11px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: background-color 0.2s var(--decel), color 0.2s ease, border-radius 0.28s var(--spring), transform 0.24s var(--spring);
+    }
+
+    .seg-btn:first-child {
+      border-top-left-radius: 16px;
+      border-bottom-left-radius: 16px;
+    }
+
+    .seg-btn:last-child {
+      border-top-right-radius: 16px;
+      border-bottom-right-radius: 16px;
+    }
+
+    .seg-btn.active {
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      border-radius: 16px;
+    }
+
+    .seg-btn:active {
+      transform: scale(0.96);
+    }
+
+    .seg-btn small {
+      font-size: 0.68rem;
+      font-weight: 400;
+      opacity: 0.85;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 0;
+    }
+
+    .switch-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .switch-title {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .switch-desc {
+      font-size: 0.76rem;
+      color: var(--md-on-surface-variant);
+    }
+
+    .md-switch {
+      position: relative;
+      width: 52px;
+      height: 32px;
+      flex-shrink: 0;
+      border: none;
+      padding: 0;
+      border-radius: 999px;
+      background: var(--md-surface-container-highest);
+      cursor: pointer;
+      transition: background-color 0.22s var(--decel);
+    }
+
+    .md-switch[aria-checked="true"] {
+      background: var(--md-primary);
+    }
+
+    .md-switch-thumb {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--md-on-surface-variant);
+      color: var(--md-surface-container);
+      display: grid;
+      place-items: center;
+      transition: transform 0.3s var(--spring), background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .md-switch[aria-checked="true"] .md-switch-thumb {
+      transform: translateX(20px);
+      background: var(--md-on-primary);
+      color: var(--md-primary);
+    }
+
+    .md-switch-thumb svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .md-switch[aria-checked="true"] .icon-off,
+    .md-switch[aria-checked="false"] .icon-on {
+      display: none;
+    }
+
+    .seed-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .notice-box {
+      background: var(--md-surface-container-high);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      color: var(--md-on-surface-variant);
+      line-height: 1.45;
+    }
+
+    .notice-box.warn {
+      background: var(--md-error-container);
+      color: var(--md-on-error-container);
+    }
+
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+      gap: 8px;
+    }
+
+    .hist-item {
+      border: none;
+      padding: 0;
+      background: #140506;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      transition: transform 0.25s var(--spring);
+    }
+
+    .hist-item:active {
+      transform: scale(0.92);
+    }
+
+    .hist-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hist-item.active {
+      box-shadow: 0 0 0 2px var(--md-primary);
+    }
+
+    .hist-empty {
+      font-size: 0.82rem;
+      color: var(--md-on-surface-variant);
+      margin: 0;
+    }
+
+    .log-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      line-height: 1.5;
+      color: var(--md-on-surface-variant);
+      background: var(--md-surface-container-low);
+      border-radius: 14px;
+      padding: 10px 12px;
+      max-height: 118px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.3s var(--spring);
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg class="shape-bg" viewBox="0 0 100 100">
+            <path d="M50 3 C64 3 72 13 83 17 C93 21 97 34 97 50 C97 66 93 79 83 83 C72 87 64 97 50 97 C36 97 28 87 17 83 C7 79 3 66 3 50 C3 34 7 21 17 17 C28 13 36 3 50 3 Z"/>
+          </svg>
+          <svg class="icon-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SD-Turbo Local</h1>
+          <p>Реальная нейросеть Stable Diffusion Turbo локально в браузере (ONNX / WebGPU / WASM)</p>
+        </div>
+      </div>
+      <div class="hw-readout" id="hwReadout">Проверка железа...</div>
+    </header>
+
+    <main class="workspace">
+      <!-- Preview Column -->
+      <section class="preview-column seg-group">
+        <div class="seg-card">
+          <div class="canvas-stage">
+            <img id="previewImg" alt="Сгенерированное изображение" />
+            <div class="stage-empty" id="stageEmpty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <strong>Модель SD-Turbo еще не загружена</strong>
+              <span>Нажмите «Загрузить модель», чтобы скачать веса ONNX один раз в локальный кэш браузера и генерировать локально без API.</span>
+            </div>
+            <div class="stage-progress" id="progressWrap">
+              <div class="stage-progress-bar" id="progressBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="seg-card">
+          <div class="action-row">
+            <button type="button" class="btn btn-primary" id="primaryBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              <span id="primaryBtnLabel">Загрузить модель</span>
+            </button>
+            <button type="button" class="btn btn-tonal" id="abortBtn" disabled title="Остановить текущую генерацию">
+              <span>Стоп</span>
+            </button>
+            <button type="button" class="btn btn-surface btn-icon" id="downloadBtn" disabled aria-label="Скачать PNG" title="Скачать PNG">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="seg-card">
+          <div class="telemetry-grid">
+            <div class="tele-cell">
+              <span class="tele-label">Статус</span>
+              <span class="tele-val" id="statStatus">Не загружена</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-label">Бэкенд</span>
+              <span class="tele-val" id="statBackend">—</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-label">Время</span>
+              <span class="tele-val" id="statTime">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="seg-card">
+          <div class="log-box" id="logBox">Инициализация модуля web-txt2img (ONNX Runtime Web)...</div>
+        </div>
+      </section>
+
+      <!-- Controls Column -->
+      <section class="controls-column seg-group">
+        <!-- Hardware Notice -->
+        <div class="seg-card">
+          <div class="notice-box" id="hwNotice">
+            Проверка поддержки WebGPU и доступной памяти устройства...
+          </div>
+        </div>
+
+        <!-- Prompt Card -->
+        <div class="seg-card">
+          <div class="md-field">
+            <textarea id="promptInput" rows="2" placeholder=" ">a fluffy ginger cat in a misty pine forest at sunset, soft light, photo</textarea>
+            <label for="promptInput">Промпт для SD-Turbo (лучше на английском)</label>
+          </div>
+          <div class="chip-row" id="presetChips">
+            <button type="button" class="chip" data-prompt="a fluffy ginger cat in a misty pine forest at sunset, soft light, photo">Кот на закате</button>
+            <button type="button" class="chip" data-prompt="cyberpunk soviet apartment block at night, neon signs, rain reflections, cinematic">Хрущевка неон</button>
+            <button type="button" class="chip" data-prompt="a tired programmer at a desk at night, glowing monitor light, lo-fi aesthetic">Программист ночью</button>
+            <button type="button" class="chip" data-prompt="retro lada car parked by the sea at golden hour, film photography">Жигули у моря</button>
+            <button type="button" class="chip" data-prompt="astronaut standing on the moon looking at glowing nebula, sci-fi art">Космос и луна</button>
+            <button type="button" class="chip" data-prompt="a cute dog in snowy winter forest, warm scarf, soft bokeh">Собака зимой</button>
+          </div>
+        </div>
+
+        <!-- Backend & Memory Card -->
+        <div class="seg-card">
+          <div class="section-title">Режим запуска (WebGPU / CPU)</div>
+          <div class="seg-buttons cols-3" id="backendSelector">
+            <button type="button" class="seg-btn active" data-backend="auto">
+              <span>Авто</span>
+              <small>WebGPU / WASM</small>
+            </button>
+            <button type="button" class="seg-btn" data-backend="webgpu">
+              <span>WebGPU</span>
+              <small>видеокарта</small>
+            </button>
+            <button type="button" class="seg-btn" data-backend="wasm">
+              <span>CPU WASM</span>
+              <small>без GPU (медл.)</small>
+            </button>
+          </div>
+
+          <div class="section-title" style="margin-top: 16px;">Модель ONNX (кэшируется в браузере)</div>
+          <div class="seg-buttons cols-2" id="modelSelector">
+            <button type="button" class="seg-btn active" data-model="sd-turbo">
+              <span>SD-Turbo</span>
+              <small>1 шаг · 512x512 · ~2.3 ГБ</small>
+            </button>
+            <button type="button" class="seg-btn" data-model="janus-pro-1b">
+              <span>Janus-Pro-1B</span>
+              <small>WebGPU only · ~2.2 ГБ</small>
+            </button>
+          </div>
+
+          <div class="ram-row">
+            <button type="button" class="btn btn-surface" id="unloadBtn" disabled>
+              <span>Выгрузить из ОЗУ</span>
+            </button>
+            <button type="button" class="btn btn-surface" id="purgeBtn">
+              <span>Очистить кэш</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Options & Seed Card -->
+        <div class="seg-card">
+          <div class="switch-row">
+            <div class="switch-meta">
+              <span class="switch-title">Автовыгрузка из ОЗУ после генерации</span>
+              <span class="switch-desc">Освобождает память сразу после создания картинки (полезно при 4–8 ГБ ОЗУ)</span>
+            </div>
+            <button type="button" class="md-switch" id="autoUnloadSwitch" role="switch" aria-checked="false" aria-label="Автовыгрузка из ОЗУ">
+              <span class="md-switch-thumb">
+                <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </span>
+            </button>
+          </div>
+
+          <div class="switch-row" style="margin-top: 10px;">
+            <div class="switch-meta">
+              <span class="switch-title">Случайный сид при каждом запуске</span>
+              <span class="switch-desc">Отключите для воспроизводимого результата (SD-Turbo)</span>
+            </div>
+            <button type="button" class="md-switch" id="autoSeedSwitch" role="switch" aria-checked="true" aria-label="Случайный сид">
+              <span class="md-switch-thumb">
+                <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </span>
+            </button>
+          </div>
+
+          <div class="seed-row" style="margin-top: 14px;">
+            <div class="md-field">
+              <input type="number" id="seedInput" value="42" min="1" max="99999999" />
+              <label for="seedInput">Сид генерации (Seed)</label>
+            </div>
+            <button type="button" class="btn btn-surface btn-icon" id="randSeedBtn" aria-label="Случайный сид" title="Случайный сид">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 3 21 3 21 8"/>
+                <line x1="4" y1="20" x2="21" y2="3"/>
+                <polyline points="21 16 21 21 16 21"/>
+                <line x1="15" y1="15" x2="21" y2="21"/>
+                <line x1="4" y1="4" x2="9" y2="9"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- History Card -->
+        <div class="seg-card">
+          <div class="section-title">История генераций (текущая сессия)</div>
+          <div class="history-grid" id="historyGrid">
+            <p class="hist-empty">Пока пусто</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast">Готово</div>
+
+  <script type="module">
+    const state = {
+      client: null,
+      loadedModel: null,
+      selectedModel: 'sd-turbo',
+      backendMode: 'auto',
+      autoUnload: false,
+      autoSeed: true,
+      seed: 42,
+      busy: false,
+      currentAbort: null,
+      currentUrl: null,
+      history: [],
+      activeHistId: null
+    };
+
+    const previewImg = document.getElementById('previewImg');
+    const stageEmpty = document.getElementById('stageEmpty');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const primaryBtn = document.getElementById('primaryBtn');
+    const primaryBtnLabel = document.getElementById('primaryBtnLabel');
+    const abortBtn = document.getElementById('abortBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const unloadBtn = document.getElementById('unloadBtn');
+    const purgeBtn = document.getElementById('purgeBtn');
+    const promptInput = document.getElementById('promptInput');
+    const seedInput = document.getElementById('seedInput');
+    const randSeedBtn = document.getElementById('randSeedBtn');
+    const autoUnloadSwitch = document.getElementById('autoUnloadSwitch');
+    const autoSeedSwitch = document.getElementById('autoSeedSwitch');
+    const statStatus = document.getElementById('statStatus');
+    const statBackend = document.getElementById('statBackend');
+    const statTime = document.getElementById('statTime');
+    const hwReadout = document.getElementById('hwReadout');
+    const hwNotice = document.getElementById('hwNotice');
+    const logBox = document.getElementById('logBox');
+    const historyGrid = document.getElementById('historyGrid');
+    const toastEl = document.getElementById('toast');
+
+    let hasUserGesture = false;
+    window.addEventListener('pointerdown', () => { hasUserGesture = true; }, { once: true, passive: true });
+    window.addEventListener('keydown', () => { hasUserGesture = true; }, { once: true, passive: true });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+    }
+
+    function haptic(pattern) {
+      if (!hasUserGesture) return;
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+      } catch (_) {}
+    }
+
+    function appendLog(line, clear = false) {
+      if (clear) logBox.textContent = line;
+      else logBox.textContent += '\n' + line;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function autoResizeTextarea() {
+      promptInput.style.height = 'auto';
+      promptInput.style.height = Math.max(54, promptInput.scrollHeight) + 'px';
+    }
+
+    function updatePrimaryButton() {
+      if (state.busy) {
+        primaryBtn.disabled = true;
+        abortBtn.disabled = !state.currentAbort;
+        return;
+      }
+      primaryBtn.disabled = !state.client;
+      abortBtn.disabled = true;
+      unloadBtn.disabled = !state.loadedModel;
+      if (state.loadedModel === state.selectedModel) {
+        primaryBtnLabel.textContent = 'Сгенерировать';
+      } else {
+        primaryBtnLabel.textContent = 'Загрузить и сгенерировать';
+      }
+    }
+
+    function getBackendPreference() {
+      if (state.selectedModel === 'janus-pro-1b') return ['webgpu'];
+      if (state.backendMode === 'webgpu') return ['webgpu'];
+      if (state.backendMode === 'wasm') return ['wasm'];
+      return ['webgpu', 'wasm'];
+    }
+
+    async function initRuntime() {
+      const cores = navigator.hardwareConcurrency || '?';
+      const mem = navigator.deviceMemory ? `~${navigator.deviceMemory} ГБ ОЗУ` : 'ОЗУ н/д';
+      const hasWebGPU = Boolean(navigator.gpu);
+
+      hwReadout.textContent = `${hasWebGPU ? 'WebGPU' : 'Без WebGPU'} · ${cores} ядер · ${mem}`;
+
+      if (!hasWebGPU) {
+        hwNotice.classList.add('warn');
+        hwNotice.textContent =
+          'В этом браузере не обнаружен WebGPU. SD-Turbo попробует запуститься через CPU (WASM) — это медленнее и требует ~3–4 ГБ свободной ОЗУ. Для быстрой локальной генерации откройте файл напрямую в Chrome/Edge 113+ с включенным WebGPU.';
+      } else {
+        hwNotice.textContent =
+          'WebGPU доступен. При первом запуске браузер скачает открытые веса SD-Turbo (~2.3 ГБ) в локальный Cache Storage. Все последующие генерации выполняются 100% локально на вашем устройстве без интернета и API.';
+      }
+
+      try {
+        appendLog('[BOOT] Подключение web-txt2img@0.3.1 (ONNX Runtime Web)...', true);
+        const mod = await import('https://cdn.jsdelivr.net/npm/web-txt2img@0.3.1/+esm');
+        const ClientCtor = mod.Txt2ImgWorkerClient || (mod.default && mod.default.Txt2ImgWorkerClient);
+        if (!ClientCtor) {
+          throw new Error('Txt2ImgWorkerClient не найден в модуле web-txt2img');
+        }
+        state.client = ClientCtor.createDefault();
+        const caps = await state.client.detect();
+        statBackend.textContent = caps && caps.webgpu ? 'WebGPU готов' : 'WASM (CPU)';
+        statStatus.textContent = 'Готов к загрузке';
+        appendLog(`[READY] detect: webgpu=${Boolean(caps && caps.webgpu)}, wasm=${Boolean(caps && caps.wasm)}`);
+      } catch (err) {
+        statStatus.textContent = 'Ошибка движка';
+        hwNotice.classList.add('warn');
+        hwNotice.textContent =
+          'Не удалось инициализировать Worker-движок ONNX в этой среде предпросмотра. Скачайте этот HTML-файл и откройте его через локальный сервер (например, npx serve или python -m http.server) в Chrome/Edge.';
+        appendLog(`[ERROR] ${err && err.message ? err.message : String(err)}`);
+      }
+      updatePrimaryButton();
+    }
+
+    async function ensureModelLoaded() {
+      if (state.loadedModel === state.selectedModel) return true;
+      if (state.loadedModel) {
+        appendLog(`[UNLOAD] Выгрузка ${state.loadedModel}...`);
+        await state.client.unload();
+        state.loadedModel = null;
+      }
+
+      const prefs = getBackendPreference();
+      statStatus.textContent = 'Загрузка весов...';
+      progressWrap.classList.add('active');
+      progressBar.style.width = '4%';
+      appendLog(`[LOAD] Загрузка ${state.selectedModel} (backend: ${prefs.join(' -> ')})...`);
+
+      const res = await state.client.load(
+        state.selectedModel,
+        { backendPreference: prefs },
+        (p) => {
+          const pct = typeof p.pct === 'number' ? Math.max(2, Math.min(100, Math.round(p.pct))) : null;
+          if (pct !== null) progressBar.style.width = pct + '%';
+          const phase = p.phase || 'loading';
+          statStatus.textContent = pct !== null ? `${phase} ${pct}%` : phase;
+          if (p.message) appendLog(`[LOAD] ${p.message}`);
+        }
+      );
+
+      if (res && res.ok === false) {
+        throw new Error(res.reason || res.message || 'Не удалось загрузить модель');
+      }
+
+      state.loadedModel = state.selectedModel;
+      statStatus.textContent = 'В памяти';
+      statBackend.textContent = (res && res.backend) ? String(res.backend).toUpperCase() : prefs[0].toUpperCase();
+      appendLog(`[LOADED] ${state.selectedModel} готова к инференсу.`);
+      return true;
+    }
+
+    async function handlePrimaryAction() {
+      if (!state.client || state.busy) return;
+      haptic(14);
+      state.busy = true;
+      updatePrimaryButton();
+
+      const prompt = promptInput.value.trim();
+      if (!prompt) {
+        showToast('Введите промпт');
+        state.busy = false;
+        updatePrimaryButton();
+        return;
+      }
+
+      if (state.autoSeed) {
+        state.seed = Math.floor(Math.random() * 9999999) + 1;
+      } else {
+        const parsed = parseInt(seedInput.value, 10);
+        state.seed = Number.isFinite(parsed) && parsed > 0 ? parsed : 42;
+      }
+      seedInput.value = state.seed;
+
+      const t0 = performance.now();
+      try {
+        await ensureModelLoaded();
+
+        statStatus.textContent = 'Генерация...';
+        progressWrap.classList.add('active');
+        progressBar.style.width = '10%';
+        appendLog(`[GEN] prompt="${prompt}" seed=${state.seed}`);
+
+        const req = state.client.generate(
+          { prompt, seed: state.seed },
+          (e) => {
+            const pct = typeof e.pct === 'number' ? Math.max(5, Math.min(99, Math.round(e.pct))) : null;
+            if (pct !== null) progressBar.style.width = pct + '%';
+            if (e.phase) statStatus.textContent = e.phase;
+          }
+        );
+
+        state.currentAbort = req.abort;
+        updatePrimaryButton();
+
+        const result = await req.promise;
+        state.currentAbort = null;
+
+        if (!result || !result.ok || !result.blob) {
+          throw new Error((result && (result.reason || result.message)) || 'Генерация прервана или завершилась ошибкой');
+        }
+
+        const url = URL.createObjectURL(result.blob);
+        state.currentUrl = url;
+        previewImg.src = url;
+        previewImg.classList.add('visible');
+        stageEmpty.style.display = 'none';
+        downloadBtn.disabled = false;
+
+        const sec = ((performance.now() - t0) / 1000).toFixed(1);
+        statTime.textContent = `${sec} с`;
+        statStatus.textContent = 'Готово';
+        progressBar.style.width = '100%';
+        appendLog(`[DONE] Сгенерировано локально за ${sec}с.`);
+
+        saveToHistory(prompt, state.seed, url);
+        haptic([12, 20, 14]);
+
+        if (state.autoUnload) {
+          appendLog('[RAM] Автовыгрузка модели из ОЗУ...');
+          await state.client.unload();
+          state.loadedModel = null;
+          statStatus.textContent = 'Выгружена из ОЗУ';
+        }
+      } catch (err) {
+        state.currentAbort = null;
+        statStatus.textContent = 'Ошибка';
+        const msg = err && err.message ? err.message : String(err);
+        appendLog(`[ERROR] ${msg}`);
+        showToast('Ошибка генерации — проверь лог');
+      } finally {
+        state.busy = false;
+        setTimeout(() => progressWrap.classList.remove('active'), 350);
+        updatePrimaryButton();
+      }
+    }
+
+    function saveToHistory(prompt, seed, url) {
+      const id = Date.now() + '_' + Math.floor(Math.random() * 1000);
+      state.history.unshift({ id, prompt, seed, url });
+      if (state.history.length > 10) state.history.pop();
+      state.activeHistId = id;
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyGrid.innerHTML = '';
+      if (state.history.length === 0) {
+        historyGrid.innerHTML = '<p class="hist-empty">Пока пусто</p>';
+        return;
+      }
+      state.history.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hist-item' + (item.id === state.activeHistId ? ' active' : '');
+        btn.title = `${item.prompt} (seed: ${item.seed})`;
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = item.prompt;
+        btn.appendChild(img);
+        btn.addEventListener('click', () => {
+          haptic(10);
+          state.activeHistId = item.id;
+          state.currentUrl = item.url;
+          previewImg.src = item.url;
+          previewImg.classList.add('visible');
+          stageEmpty.style.display = 'none';
+          promptInput.value = item.prompt;
+          autoResizeTextarea();
+          seedInput.value = item.seed;
+          state.seed = item.seed;
+          downloadBtn.disabled = false;
+          renderHistory();
+        });
+        historyGrid.appendChild(btn);
+      });
+    }
+
+    // --- Event Listeners ---
+    promptInput.addEventListener('input', autoResizeTextarea);
+    promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handlePrimaryAction();
+      }
+    });
+
+    primaryBtn.addEventListener('click', handlePrimaryAction);
+
+    abortBtn.addEventListener('click', async () => {
+      if (!state.currentAbort) return;
+      haptic(16);
+      try {
+        await state.currentAbort();
+        appendLog('[ABORT] Генерация отменена пользователем.');
+        showToast('Остановлено');
+      } catch (_) {}
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!state.currentUrl) return;
+      haptic(12);
+      const a = document.createElement('a');
+      a.href = state.currentUrl;
+      a.download = `sd-turbo-${state.seed}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('PNG сохранен');
+    });
+
+    unloadBtn.addEventListener('click', async () => {
+      if (!state.client || !state.loadedModel || state.busy) return;
+      haptic(10);
+      await state.client.unload();
+      state.loadedModel = null;
+      statStatus.textContent = 'Выгружена из ОЗУ';
+      appendLog('[RAM] Модель выгружена из оперативной памяти.');
+      showToast('ОЗУ освобождено');
+      updatePrimaryButton();
+    });
+
+    purgeBtn.addEventListener('click', async () => {
+      if (!state.client || state.busy) return;
+      haptic(14);
+      try {
+        await state.client.purgeAll();
+        state.loadedModel = null;
+        statStatus.textContent = 'Кэш очищен';
+        appendLog('[CACHE] Локальный кэш моделей полностью очищен.');
+        showToast('Кэш очищен');
+      } catch (err) {
+        appendLog(`[ERROR] Очистка кэша: ${err && err.message ? err.message : String(err)}`);
+      }
+      updatePrimaryButton();
+    });
+
+    randSeedBtn.addEventListener('click', () => {
+      haptic(10);
+      state.seed = Math.floor(Math.random() * 9999999) + 1;
+      seedInput.value = state.seed;
+    });
+
+    document.getElementById('presetChips').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      haptic(8);
+      promptInput.value = chip.getAttribute('data-prompt') || '';
+      autoResizeTextarea();
+    });
+
+    document.getElementById('backendSelector').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || state.busy) return;
+      haptic(10);
+      state.backendMode = btn.getAttribute('data-backend');
+      document.querySelectorAll('#backendSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+
+    document.getElementById('modelSelector').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || state.busy) return;
+      haptic(10);
+      state.selectedModel = btn.getAttribute('data-model');
+      document.querySelectorAll('#modelSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      updatePrimaryButton();
+    });
+
+    function bindSwitch(el, key) {
+      el.addEventListener('click', () => {
+        haptic(10);
+        state[key] = !state[key];
+        el.setAttribute('aria-checked', String(state[key]));
+      });
+    }
+
+    bindSwitch(autoUnloadSwitch, 'autoUnload');
+    bindSwitch(autoSeedSwitch, 'autoSeed');
+
+    autoResizeTextarea();
+    initRuntime();
+  </script>
+</body>
+</html>
