@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CIFAR-10 Local</title>
-  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
+  <title>Local AI Image Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.js"></script>
   <style>
     :root {
       --md-surface: #1A0708;
@@ -308,8 +308,7 @@
 
     /* Input Row (Photo + Outlined Text Field) */
     .input-row {
-      display: grid;
-      grid-template-columns: 50px 1fr;
+      display: flex;
       gap: 10px;
       align-items: center;
     }
@@ -318,6 +317,7 @@
       position: relative;
       width: 50px;
       height: 50px;
+      flex-shrink: 0;
     }
 
     .photo-btn {
@@ -377,6 +377,8 @@
     /* Native MD3 Outlined Text Field */
     .md-field {
       position: relative;
+      flex: 1;
+      min-width: 0;
       width: 100%;
     }
 
@@ -755,6 +757,10 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+
+    .is-hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
@@ -770,7 +776,7 @@
             <path d="M9 9h.01M15 9h.01M8 15c1.2-1 2.5-1.5 4-1.5s2.8.5 4 1.5"/>
           </svg>
         </div>
-        <h1>CIFAR-10</h1>
+        <h1 id="brandTitle">CIFAR-10</h1>
       </div>
       <span class="top-status" id="topStatus">Готов</span>
     </header>
@@ -784,7 +790,7 @@
           <circle cx="8.5" cy="8.5" r="1.5"/>
           <polyline points="21 15 16 10 5 21"/>
         </svg>
-        <span>32x32 DDPM</span>
+        <span id="stageEmptyText">32x32 DDPM</span>
       </div>
       <div class="progress-bar-wrap" id="progressWrap">
         <div class="progress-bar-fill" id="progressBar"></div>
@@ -842,7 +848,7 @@
           </div>
           <div class="md-field">
             <input type="text" id="hintInput" placeholder=" " />
-            <label for="hintInput">Подсказка (объект, цвет)</label>
+            <label for="hintInput" id="hintLabel">Подсказка (объект, цвет)</label>
           </div>
         </div>
       </div>
@@ -880,11 +886,19 @@
     <!-- Collapsible Settings -->
     <section class="settings-panel" id="settingsPanel">
       <div class="seg-card">
-        <div class="row-label">Качество</div>
-        <div class="seg-buttons cols-3" id="qualitySelector">
-          <button type="button" class="seg-btn" data-preset="slop">Слоп</button>
-          <button type="button" class="seg-btn active" data-preset="balanced">Норм</button>
-          <button type="button" class="seg-btn" data-preset="sharp">Четко</button>
+        <div class="row-label">Модель</div>
+        <div class="seg-buttons cols-2" id="modelSelector">
+          <button type="button" class="seg-btn active" data-model="cifar10">CIFAR-10 · 32px</button>
+          <button type="button" class="seg-btn" data-model="nanodiffuser">NanoDiffuser · 512px</button>
+        </div>
+
+        <div class="cifar-only" style="margin-top: 14px;">
+          <div class="row-label">Качество</div>
+          <div class="seg-buttons cols-3" id="qualitySelector">
+            <button type="button" class="seg-btn" data-preset="slop">Слоп</button>
+            <button type="button" class="seg-btn active" data-preset="balanced">Норм</button>
+            <button type="button" class="seg-btn" data-preset="sharp">Четко</button>
+          </div>
         </div>
 
         <div class="row-label" style="margin-top: 14px;">Формат</div>
@@ -893,7 +907,7 @@
           <button type="button" class="seg-btn" data-grid="2">Карусель 2x2</button>
         </div>
 
-        <div class="switch-row" style="margin-top: 12px;">
+        <div class="switch-row cifar-only" style="margin-top: 12px;">
           <span>Параллельная генерация (2x2)</span>
           <button type="button" class="md-switch" id="parallelSwitch" role="switch" aria-checked="true" aria-label="Параллельная генерация">
             <span class="md-switch-thumb">
@@ -906,7 +920,7 @@
 
       <div class="seg-card">
         <div class="slider-list">
-          <div>
+          <div class="cifar-only">
             <div class="slider-head">
               <label for="strengthSlider">Влияние фото (Img2Img)</label>
               <span class="slider-val" id="strengthVal">65%</span>
@@ -914,7 +928,7 @@
             <input type="range" id="strengthSlider" min="20" max="90" step="5" value="65" />
           </div>
 
-          <div>
+          <div class="cifar-only">
             <div class="slider-head">
               <label for="stepsSlider">Шаги</label>
               <span class="slider-val" id="stepsVal">30</span>
@@ -922,7 +936,7 @@
             <input type="range" id="stepsSlider" min="10" max="100" step="5" value="30" />
           </div>
 
-          <div>
+          <div class="cifar-only">
             <div class="slider-head">
               <label for="etaSlider">Хаос (eta)</label>
               <span class="slider-val" id="etaVal">0.50</span>
@@ -941,7 +955,7 @@
       </div>
 
       <div class="seg-card">
-        <div class="switch-row">
+        <div class="switch-row cifar-only">
           <span>Сглаживание</span>
           <button type="button" class="md-switch" id="blurSwitch" role="switch" aria-checked="true" aria-label="Сглаживание">
             <span class="md-switch-thumb">
@@ -1002,10 +1016,17 @@
     const HF_RESOLVE = `https://huggingface.co/${HF_REPO}/resolve/main`;
     const CACHE_NAME = 'cifar10-ddpm-onnx-v1';
 
+    const NANO_REPO = 'utkucoban/NanoDiffuser';
+    const NANO_RESOLVE = `https://huggingface.co/${NANO_REPO}/resolve/main`;
+    const NANO_CACHE = 'nanodiffuser-onnx-v1';
+
     const state = {
       ortReady: false,
+      activeModel: 'cifar10', // 'cifar10' | 'nanodiffuser'
       session: null,
       modelFileName: null,
+      nanoManifest: null,
+      nanoTokenizer: null,
       supportsBatch4: null, // null = untested, true/false after first try
       backendMode: 'auto',
       gridSize: 1, // 1 = single, 2 = MD3 carousel (4 photos)
@@ -1042,6 +1063,9 @@
     const carouselProgress = document.getElementById('carouselProgress');
     const carouselProgressBar = document.getElementById('carouselProgressBar');
 
+    const brandTitle = document.getElementById('brandTitle');
+    const stageEmptyText = document.getElementById('stageEmptyText');
+    const hintLabel = document.getElementById('hintLabel');
     const topStatus = document.getElementById('topStatus');
     const primaryBtn = document.getElementById('primaryBtn');
     const primaryBtnLabel = document.getElementById('primaryBtnLabel');
@@ -1133,13 +1157,36 @@
       carouselWrap.classList.toggle('visible', isCarousel);
     }
 
+    function syncModelUI() {
+      const isNano = state.activeModel === 'nanodiffuser';
+      brandTitle.textContent = isNano ? 'NanoDiffuser' : 'CIFAR-10';
+      stageEmptyText.textContent = isNano ? '512x512 · 1 шаг' : '32x32 DDPM';
+      hintLabel.textContent = isNano ? 'Промпт (EN / RU)' : 'Подсказка (объект, цвет)';
+      photoWrap.classList.toggle('is-hidden', isNano);
+      document.querySelectorAll('.cifar-only').forEach((el) => {
+        el.classList.toggle('is-hidden', isNano);
+      });
+      const targetDim = isNano ? 512 : 384;
+      if (outputCanvas.width !== targetDim) {
+        outputCanvas.width = targetDim;
+        outputCanvas.height = targetDim;
+      }
+      carouselCanvases.forEach((c) => {
+        if (c.width !== targetDim) {
+          c.width = targetDim;
+          c.height = targetDim;
+        }
+      });
+      updateButtons();
+    }
+
     function updateButtons() {
       primaryBtn.disabled = !state.ortReady;
       primaryBtn.className = state.busy ? 'btn btn-tonal' : 'btn btn-primary';
       primaryBtnLabel.textContent = state.busy
         ? 'Стоп'
-        : (state.refTensor ? 'Перерисовать' : 'Создать');
-      unloadBtn.disabled = state.busy || !state.session;
+        : (state.activeModel === 'cifar10' && state.refTensor ? 'Перерисовать' : 'Создать');
+      unloadBtn.disabled = state.busy || (!state.session && !state.nanoTokenizer);
       purgeBtn.disabled = state.busy;
       downloadBtn.disabled = !state.hasOutput;
     }
@@ -1681,6 +1728,448 @@
       }
     }
 
+    // --- IEEE-754 Float32 <-> Float16 helpers for NanoDiffuser ---
+    const f32View = new Float32Array(1);
+    const u32View = new Uint32Array(f32View.buffer);
+
+    function float32ToFloat16Bits(val) {
+      f32View[0] = val;
+      const x = u32View[0];
+      const sign = (x >> 16) & 0x8000;
+      const exp = ((x >> 23) & 0xff) - 127 + 15;
+      const frac = x & 0x7fffff;
+      if (exp <= 0) {
+        if (exp < -10) return sign;
+        const m = (frac | 0x800000) >> (1 - exp);
+        return sign | ((m + 0x1000) >> 13);
+      }
+      if (exp >= 31) return sign | 0x7c00;
+      return sign | (exp << 10) | ((frac + 0x1000) >> 13);
+    }
+
+    function float16BitsToFloat32(h) {
+      const s = (h & 0x8000) >> 15;
+      const e = (h & 0x7c00) >> 10;
+      const f = h & 0x03ff;
+      if (e === 0) return (s ? -1 : 1) * Math.pow(2, -14) * (f / 1024);
+      if (e === 31) return f ? NaN : (s ? -Infinity : Infinity);
+      return (s ? -1 : 1) * Math.pow(2, e - 15) * (1 + f / 1024);
+    }
+
+    function f32ToF16Array(f32) {
+      const out = new Uint16Array(f32.length);
+      for (let i = 0; i < f32.length; i++) out[i] = float32ToFloat16Bits(f32[i]);
+      return out;
+    }
+
+    function tensorToF32Array(tensor) {
+      const data = tensor.data;
+      if (tensor.type === 'float16' && data instanceof Uint16Array) {
+        const out = new Float32Array(data.length);
+        for (let i = 0; i < data.length; i++) out[i] = float16BitsToFloat32(data[i]);
+        return out;
+      }
+      return data instanceof Float32Array ? new Float32Array(data) : Float32Array.from(data);
+    }
+
+    // --- Lightweight RU -> EN prompt helper for English CLIP ---
+    function translatePromptRuToEn(raw) {
+      const text = (raw || '').trim();
+      if (!/[а-яёА-ЯЁ]/.test(text)) return text;
+      const dict = [
+        ['красн', 'red'], ['син', 'blue'], ['голуб', 'light blue'], ['зелен', 'green'],
+        ['желт', 'yellow'], ['золот', 'golden'], ['оранж', 'orange'], ['рыж', 'orange'],
+        ['фиолет', 'purple'], ['розов', 'pink'], ['черн', 'black'], ['темн', 'dark'],
+        ['бел', 'white'], ['светл', 'bright'], ['сер', 'gray'], ['коричн', 'brown'],
+        ['кот', 'cat'], ['кошк', 'cat'], ['собак', 'dog'], ['пес', 'dog'], ['пёс', 'dog'],
+        ['машин', 'car'], ['авто', 'car'], ['грузовик', 'truck'], ['самолет', 'airplane'],
+        ['корабл', 'ship'], ['лодк', 'boat'], ['птиц', 'bird'], ['лягуш', 'frog'],
+        ['лошад', 'horse'], ['кон', 'horse'], ['олен', 'deer'], ['дракон', 'dragon'],
+        ['город', 'city'], ['улиц', 'street'], ['дом', 'house'], ['замок', 'castle'],
+        ['лес', 'forest'], ['дерев', 'trees'], ['гор', 'mountains'], ['мор', 'sea'],
+        ['океан', 'ocean'], ['пляж', 'beach'], ['закат', 'sunset'], ['ноч', 'night'],
+        ['космос', 'outer space'], ['лун', 'moon'], ['звезд', 'stars'], ['снег', 'snow'],
+        ['зим', 'winter'], ['неб', 'sky'], ['огон', 'fire'], ['цвет', 'flowers'],
+        ['аниме', 'anime style'], ['киберпанк', 'cyberpunk'], ['портрет', 'portrait'],
+        ['девушк', 'girl'], ['человек', 'person'], ['робот', 'robot'], ['кофе', 'coffee'],
+        ['пицц', 'pizza'], ['мем', 'meme']
+      ];
+      const tokens = text.toLowerCase().split(/[\s,.;:!?]+/).filter(Boolean);
+      const mapped = [];
+      for (const tok of tokens) {
+        if (!/[а-яё]/.test(tok)) { mapped.push(tok); continue; }
+        const hit = dict.find(([stem]) => tok.startsWith(stem));
+        if (hit) mapped.push(hit[1]);
+      }
+      return mapped.length > 0 ? mapped.join(' ') : text;
+    }
+
+    // --- Pure-JS CLIP BPE Tokenizer (reads HuggingFace tokenizer.json) ---
+    function createClipTokenizer(tokJson) {
+      const vocab = (tokJson.model && tokJson.model.vocab) ? tokJson.model.vocab : {};
+      const mergesRaw = (tokJson.model && tokJson.model.merges) ? tokJson.model.merges : [];
+      const bpeRanks = new Map();
+      for (let i = 0; i < mergesRaw.length; i++) {
+        const m = mergesRaw[i];
+        const key = Array.isArray(m) ? `${m[0]} ${m[1]}` : String(m);
+        bpeRanks.set(key, i);
+      }
+      const bosId = vocab['<|startoftext|>'] !== undefined ? vocab['<|startoftext|>'] : 49406;
+      const eosId = vocab['<|endoftext|>'] !== undefined ? vocab['<|endoftext|>'] : 49407;
+      const cache = new Map();
+
+      function bpe(token) {
+        if (cache.has(token)) return cache.get(token);
+        const chars = Array.from(token);
+        if (chars.length === 0) return [];
+        let word = chars.slice(0, -1).concat([chars[chars.length - 1] + '</w>']);
+        while (word.length > 1) {
+          let bestRank = Infinity;
+          let bestIdx = -1;
+          for (let i = 0; i < word.length - 1; i++) {
+            const rank = bpeRanks.get(`${word[i]} ${word[i + 1]}`);
+            if (rank !== undefined && rank < bestRank) {
+              bestRank = rank;
+              bestIdx = i;
+            }
+          }
+          if (bestIdx === -1) break;
+          const a = word[bestIdx];
+          const b = word[bestIdx + 1];
+          const next = [];
+          let i = 0;
+          while (i < word.length) {
+            if (i < word.length - 1 && word[i] === a && word[i + 1] === b) {
+              next.push(a + b);
+              i += 2;
+            } else {
+              next.push(word[i]);
+              i += 1;
+            }
+          }
+          word = next;
+        }
+        cache.set(token, word);
+        return word;
+      }
+
+      return function encode(prompt, maxLen = 77) {
+        const cleaned = (prompt || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const words = cleaned.match(/[a-z0-9]+|[^\s\w]/g) || [];
+        const ids = [bosId];
+        for (const w of words) {
+          const pieces = bpe(w);
+          for (const p of pieces) {
+            if (ids.length >= maxLen - 1) break;
+            if (vocab[p] !== undefined) ids.push(vocab[p]);
+          }
+          if (ids.length >= maxLen - 1) break;
+        }
+        ids.push(eosId);
+        while (ids.length < maxLen) ids.push(eosId);
+        return ids.slice(0, maxLen);
+      };
+    }
+
+    async function fetchNanoCached(relPath, statusLabel, asJson = false) {
+      const url = `${NANO_RESOLVE}/${relPath}`;
+      let cache = null;
+      try {
+        if ('caches' in window) cache = await caches.open(NANO_CACHE);
+      } catch (_) {}
+
+      if (cache) {
+        const cached = await cache.match(url);
+        if (cached) return asJson ? await cached.json() : await cached.arrayBuffer();
+      }
+
+      topStatus.textContent = statusLabel;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`${relPath}: HTTP ${resp.status}`);
+
+      const total = parseInt(resp.headers.get('content-length') || '0', 10);
+      const reader = resp.body ? resp.body.getReader() : null;
+      if (!reader) {
+        const buf = await resp.arrayBuffer();
+        if (cache) try { await cache.put(url, new Response(buf)); } catch (_) {}
+        return asJson ? JSON.parse(new TextDecoder().decode(buf)) : buf;
+      }
+
+      const chunks = [];
+      let loaded = 0;
+      let lastPct = -1;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.byteLength;
+        if (total > 0) {
+          const pct = Math.round((loaded / total) * 100);
+          if (pct !== lastPct) {
+            lastPct = pct;
+            setProgress(Math.max(4, pct), true);
+            topStatus.textContent = `${statusLabel} ${pct}%`;
+          }
+        } else {
+          topStatus.textContent = `${statusLabel} ${(loaded / 1048576).toFixed(1)} МБ`;
+        }
+      }
+
+      const merged = new Uint8Array(loaded);
+      let off = 0;
+      for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
+      if (cache) {
+        try {
+          await cache.put(url, new Response(merged.buffer, {
+            headers: { 'Content-Type': asJson ? 'application/json' : 'application/octet-stream' }
+          }));
+        } catch (_) {}
+      }
+      return asJson ? JSON.parse(new TextDecoder().decode(merged)) : merged.buffer;
+    }
+
+    function getMetaType(session, name) {
+      try {
+        const meta = session.inputMetadata;
+        if (Array.isArray(meta)) {
+          const found = meta.find((m) => m && m.name === name);
+          if (found && found.type) return found.type;
+        } else if (meta && meta[name] && meta[name].type) {
+          return meta[name].type;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function makeTypedFloatTensor(f32Data, dims, targetType) {
+      if (targetType === 'float16') {
+        return new window.ort.Tensor('float16', f32ToF16Array(f32Data), dims);
+      }
+      return new window.ort.Tensor('float32', f32Data, dims);
+    }
+
+    function drawRgb512ToSlot(rgbF32, slotIdx) {
+      const dim = 512;
+      const area = dim * dim;
+      const targetCanvas = state.gridSize === 2 ? carouselCanvases[slotIdx] : outputCanvas;
+      const targetCtx = state.gridSize === 2 ? carouselCtxs[slotIdx] : outCtx;
+      if (targetCanvas.width !== dim) {
+        targetCanvas.width = dim;
+        targetCanvas.height = dim;
+      }
+      const imgData = targetCtx.createImageData(dim, dim);
+      const rgba = imgData.data;
+
+      // Auto-detect [0, 1] vs [-1, 1] output range
+      let minV = 0;
+      for (let i = 0; i < Math.min(4096, rgbF32.length); i++) {
+        if (rgbF32[i] < minV) minV = rgbF32[i];
+      }
+      const isSigned = minV < -0.15;
+
+      for (let i = 0; i < area; i++) {
+        let r = rgbF32[i];
+        let g = rgbF32[i + area];
+        let b = rgbF32[i + area * 2];
+        if (isSigned) { r = r * 0.5 + 0.5; g = g * 0.5 + 0.5; b = b * 0.5 + 0.5; }
+        const p = i * 4;
+        rgba[p] = Math.max(0, Math.min(255, Math.round(r * 255)));
+        rgba[p + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+        rgba[p + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+        rgba[p + 3] = 255;
+      }
+      targetCtx.putImageData(imgData, 0, 0);
+
+      if (state.gridSize === 2) {
+        carouselItems[slotIdx].classList.add('filled');
+      } else {
+        outputCanvas.classList.add('visible');
+        stageEmpty.style.display = 'none';
+      }
+      state.hasOutput = true;
+      downloadBtn.disabled = false;
+    }
+
+    async function generateNanoDiffuser(rawPrompt, count) {
+      const eps = getExecutionProviders();
+      const promptEn = translatePromptRuToEn(rawPrompt) || 'a colorful landscape photo, crisp details';
+      log(`NanoDiffuser 512px (${eps[0]}): "${promptEn}"`, true);
+
+      // 1. Manifest + Tokenizer
+      if (!state.nanoManifest) {
+        try {
+          state.nanoManifest = await fetchNanoCached('manifest.json', 'Манифест', true);
+        } catch (_) {
+          state.nanoManifest = {
+            maxPromptTokens: 77,
+            models: {
+              textEncoder: 'text_encoder_q4.onnx',
+              unet: 'unet_mixed_q4q8.onnx',
+              decoder: 'vae_decoder_fp16.onnx'
+            },
+            scheduler: {
+              timestep: 999.0,
+              initNoiseSigma: 1.0,
+              modelInputScale: 1.0,
+              sampleCoefficient: 14.642590522766113,
+              outputCoefficient: -14.579278945922852
+            }
+          };
+        }
+      }
+      if (!state.nanoTokenizer) {
+        const tokJson = await fetchNanoCached('tokenizer/tokenizer.json', 'Токенизатор', true);
+        state.nanoTokenizer = createClipTokenizer(tokJson);
+      }
+
+      const mf = state.nanoManifest;
+      const sched = mf.scheduler || {};
+      const maxTokens = mf.maxPromptTokens || 77;
+      const teFile = (mf.models && mf.models.textEncoder) || 'text_encoder_q4.onnx';
+      const unetFile = (mf.models && mf.models.unet) || 'unet_mixed_q4q8.onnx';
+      const vaeFile = (mf.models && mf.models.decoder) || 'vae_decoder_fp16.onnx';
+
+      const tokenIds = state.nanoTokenizer(promptEn, maxTokens);
+
+      // 2. Stage 1: Text Encoder (load -> run -> release for low peak RAM)
+      if (state.stopRequested) return;
+      const teOnnx = await fetchNanoCached(teFile, 'CLIP граф');
+      const teData = await fetchNanoCached(teFile + '.data', 'CLIP веса');
+      if (state.stopRequested) return;
+
+      topStatus.textContent = 'CLIP...';
+      setProgress(22, true);
+      const teSession = await window.ort.InferenceSession.create(new Uint8Array(teOnnx), {
+        executionProviders: eps,
+        graphOptimizationLevel: 'all',
+        externalData: [{ path: teFile + '.data', data: new Uint8Array(teData) }]
+      });
+
+      let hiddenStatesF32 = null;
+      let hiddenDims = null;
+      try {
+        const inName = teSession.inputNames[0];
+        const inType = getMetaType(teSession, inName) || 'int32';
+        let teOut = null;
+        const typesToTry = inType === 'int64' ? ['int64', 'int32'] : ['int32', 'int64'];
+        for (const tp of typesToTry) {
+          try {
+            const arr = tp === 'int64' ? BigInt64Array.from(tokenIds, (v) => BigInt(v)) : Int32Array.from(tokenIds);
+            const inTensor = new window.ort.Tensor(tp, arr, [1, maxTokens]);
+            teOut = await teSession.run({ [inName]: inTensor });
+            break;
+          } catch (e) {
+            if (tp === typesToTry[typesToTry.length - 1]) throw e;
+          }
+        }
+        const outKey = teSession.outputNames.find((n) => n.includes('hidden') || n.includes('last')) || teSession.outputNames[0];
+        const outTensor = teOut[outKey];
+        hiddenStatesF32 = tensorToF32Array(outTensor);
+        hiddenDims = outTensor.dims.slice();
+      } finally {
+        try { await teSession.release(); } catch (_) {}
+      }
+
+      // 3. Stage 2: 1-Step U-Net (load -> run 1 or 4 seeds -> release for low peak RAM)
+      if (state.stopRequested) return;
+      const unetOnnx = await fetchNanoCached(unetFile, 'U-Net граф');
+      const unetData = await fetchNanoCached(unetFile + '.data', 'U-Net веса');
+      if (state.stopRequested) return;
+
+      topStatus.textContent = 'U-Net запуск...';
+      setProgress(48, true);
+      const unetSession = await window.ort.InferenceSession.create(new Uint8Array(unetOnnx), {
+        executionProviders: eps,
+        graphOptimizationLevel: 'all',
+        externalData: [{ path: unetFile + '.data', data: new Uint8Array(unetData) }]
+      });
+
+      const denoisedLatents = [];
+      const LAT_LEN = 4 * 64 * 64;
+      const initSigma = sched.initNoiseSigma ?? 1.0;
+      const inScale = sched.modelInputScale ?? 1.0;
+      const sampleCoeff = sched.sampleCoefficient ?? 14.642590522766113;
+      const outputCoeff = sched.outputCoefficient ?? -14.579278945922852;
+      const tVal = sched.timestep ?? 999.0;
+
+      try {
+        const names = unetSession.inputNames;
+        const sName = names.find((n) => n.includes('sample') || n.includes('latent')) || names[0];
+        const tName = names.find((n) => n.includes('time') || n === 't') || names[1];
+        const cName = names.find((n) => n.includes('hidden') || n.includes('cond') || n.includes('encoder')) || names[2];
+
+        const sType = getMetaType(unetSession, sName) || 'float16';
+        const tType = getMetaType(unetSession, tName) || 'float32';
+        const cType = getMetaType(unetSession, cName) || sType;
+
+        const condTensor = makeTypedFloatTensor(hiddenStatesF32, hiddenDims, cType);
+        let timeTensor;
+        if (tType === 'int64') timeTensor = new window.ort.Tensor('int64', BigInt64Array.from([BigInt(Math.round(tVal))]), [1]);
+        else if (tType === 'int32') timeTensor = new window.ort.Tensor('int32', Int32Array.from([Math.round(tVal)]), [1]);
+        else if (tType === 'float16') timeTensor = new window.ort.Tensor('float16', Uint16Array.from([float32ToFloat16Bits(tVal)]), [1]);
+        else timeTensor = new window.ort.Tensor('float32', Float32Array.from([tVal]), [1]);
+
+        for (let k = 0; k < count; k++) {
+          if (state.stopRequested) break;
+          topStatus.textContent = count > 1 ? `U-Net ${k + 1}/4` : 'U-Net...';
+          setProgress(50 + Math.round(((k + 1) / count) * 28), true);
+          await nextFrame();
+
+          const rng = mulberry32(state.seed + k * 7919);
+          const initLat = new Float32Array(LAT_LEN);
+          fillGaussian(initLat, rng);
+          for (let i = 0; i < LAT_LEN; i++) initLat[i] *= initSigma;
+
+          const modelIn = new Float32Array(LAT_LEN);
+          for (let i = 0; i < LAT_LEN; i++) modelIn[i] = initLat[i] * inScale;
+
+          const sampleTensor = makeTypedFloatTensor(modelIn, [1, 4, 64, 64], sType);
+          const uOut = await unetSession.run({ [sName]: sampleTensor, [tName]: timeTensor, [cName]: condTensor });
+          const epsPred = tensorToF32Array(uOut[unetSession.outputNames[0]]);
+
+          const denoised = new Float32Array(LAT_LEN);
+          for (let i = 0; i < LAT_LEN; i++) {
+            denoised[i] = sampleCoeff * initLat[i] + outputCoeff * epsPred[i];
+          }
+          denoisedLatents.push(denoised);
+        }
+      } finally {
+        try { await unetSession.release(); } catch (_) {}
+      }
+
+      if (state.stopRequested || denoisedLatents.length === 0) return;
+
+      // 4. Stage 3: TAESD VAE Decoder (load -> decode 512x512 -> release)
+      const vaeOnnx = await fetchNanoCached(vaeFile, 'VAE граф');
+      const vaeData = await fetchNanoCached(vaeFile + '.data', 'VAE веса');
+      if (state.stopRequested) return;
+
+      topStatus.textContent = 'Декодер 512px...';
+      setProgress(84, true);
+      const vaeSession = await window.ort.InferenceSession.create(new Uint8Array(vaeOnnx), {
+        executionProviders: eps,
+        graphOptimizationLevel: 'all',
+        externalData: [{ path: vaeFile + '.data', data: new Uint8Array(vaeData) }]
+      });
+
+      try {
+        const vInName = vaeSession.inputNames[0];
+        const vInType = getMetaType(vaeSession, vInName) || 'float16';
+        for (let k = 0; k < denoisedLatents.length; k++) {
+          if (state.stopRequested) break;
+          const latTensor = makeTypedFloatTensor(denoisedLatents[k], [1, 4, 64, 64], vInType);
+          const vOut = await vaeSession.run({ [vInName]: latTensor });
+          const rgbF32 = tensorToF32Array(vOut[vaeSession.outputNames[0]]);
+          drawRgb512ToSlot(rgbF32, k);
+          if (count === 4 && k === 0) setCarouselActive(0);
+          setProgress(86 + Math.round(((k + 1) / denoisedLatents.length) * 10), true);
+          await nextFrame();
+        }
+      } finally {
+        try { await vaeSession.release(); } catch (_) {}
+      }
+    }
+
     async function generate() {
       if (!state.ortReady) return;
       if (state.busy) {
@@ -1710,8 +2199,11 @@
       setProgress(4, true);
 
       try {
-        const session = await ensureSession();
         const count = state.gridSize === 2 ? 4 : 1;
+        if (state.activeModel === 'nanodiffuser') {
+          await generateNanoDiffuser(hintText, count);
+        } else {
+        const session = await ensureSession();
         const eta = state.eta;
         const CHW = 3 * 32 * 32;
 
@@ -1838,6 +2330,8 @@
           }
         }
 
+        }
+
         if (!state.stopRequested && state.jpegCrunch > 0) {
           if (count === 4) {
             for (let k = 0; k < 4; k++) {
@@ -1851,7 +2345,7 @@
         const sec = ((performance.now() - t0) / 1000).toFixed(1);
         topStatus.textContent = state.stopRequested ? 'Остановлено' : `${sec} с`;
         setProgress(100, true);
-        log(`Готово за ${sec}с (${count}x, ${state.supportsBatch4 ? 'batch4' : 'seq'})`);
+        log(`Готово за ${sec}с (${state.activeModel}, ${count}x)`);
 
         if (!state.stopRequested) {
           if (count === 4) {
@@ -1959,6 +2453,7 @@
 
     function initRuntime() {
       syncStageMode();
+      syncModelUI();
       setCarouselActive(0);
       if (!window.ort) {
         topStatus.textContent = 'Нет сети';
@@ -1966,12 +2461,12 @@
         updateButtons();
         return;
       }
-      window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+      window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
       window.ort.env.wasm.numThreads = 1;
       window.ort.env.wasm.proxy = false;
       state.ortReady = true;
       topStatus.textContent = navigator.gpu ? 'WebGPU' : 'CPU';
-      log(`ONNX 1.20.1 (${navigator.gpu ? 'WebGPU' : 'WASM'})`, true);
+      log(`ONNX 1.31.1 (${navigator.gpu ? 'WebGPU' : 'WASM'})`, true);
       updateButtons();
     }
 
@@ -2004,7 +2499,7 @@
         ? targetCanvas.toDataURL('image/jpeg', Math.max(0.08, 0.85 - (state.jpegCrunch / 100) * 0.75))
         : targetCanvas.toDataURL('image/png');
       const suffix = state.gridSize === 2 ? `-${state.activeCarouselIdx + 1}` : '';
-      a.download = `cifar10-${state.seed}${suffix}.${isJpg ? 'jpg' : 'png'}`;
+      a.download = `${state.activeModel}-${state.seed}${suffix}.${isJpg ? 'jpg' : 'png'}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2030,10 +2525,14 @@
     });
 
     unloadBtn.addEventListener('click', async () => {
-      if (state.busy || !state.session) return;
+      if (state.busy) return;
       haptic(10);
-      try { await state.session.release(); } catch (_) {}
-      state.session = null;
+      if (state.session) {
+        try { await state.session.release(); } catch (_) {}
+        state.session = null;
+      }
+      state.nanoTokenizer = null;
+      state.nanoManifest = null;
       showToast('ОЗУ освобождено');
       updateButtons();
     });
@@ -2045,11 +2544,32 @@
         try { await state.session.release(); } catch (_) {}
         state.session = null;
       }
+      state.nanoTokenizer = null;
+      state.nanoManifest = null;
       try {
-        if ('caches' in window) await caches.delete(CACHE_NAME);
+        if ('caches' in window) {
+          await caches.delete(CACHE_NAME);
+          await caches.delete(NANO_CACHE);
+        }
         showToast('Кэш очищен');
       } catch (_) {}
       updateButtons();
+    });
+
+    document.getElementById('modelSelector').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || state.busy) return;
+      const nextModel = btn.getAttribute('data-model');
+      if (nextModel === state.activeModel) return;
+      haptic(10);
+      state.activeModel = nextModel;
+      document.querySelectorAll('#modelSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      if (state.session) {
+        try { await state.session.release(); } catch (_) {}
+        state.session = null;
+      }
+      syncModelUI();
+      showToast(nextModel === 'nanodiffuser' ? 'NanoDiffuser 512px' : 'CIFAR-10 32px');
     });
 
     randSeedBtn.addEventListener('click', () => {
