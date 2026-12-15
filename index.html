@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SD-Turbo Local — Локальный ИИ-генератор в браузере</title>
+  <title>CIFAR-10 DDPM 32x32 — Локальный нейрослоп + Img2Img</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
   <style>
     :root {
       --md-surface: #1A0708;
@@ -47,7 +48,7 @@
     }
 
     .app-shell {
-      max-width: 980px;
+      max-width: 960px;
       margin: 0 auto;
       padding: 16px 14px 36px;
       display: flex;
@@ -129,7 +130,7 @@
 
     @media (min-width: 820px) {
       .workspace {
-        grid-template-columns: minmax(320px, 420px) 1fr;
+        grid-template-columns: minmax(320px, 410px) 1fr;
         gap: 20px;
       }
       .preview-column {
@@ -173,14 +174,14 @@
       justify-content: center;
     }
 
-    #previewImg {
+    #outputCanvas {
       width: 100%;
       height: 100%;
       object-fit: contain;
       display: none;
     }
 
-    #previewImg.visible {
+    #outputCanvas.visible {
       display: block;
     }
 
@@ -232,7 +233,7 @@
       height: 100%;
       width: 0%;
       background: var(--md-primary);
-      transition: width 0.2s linear;
+      transition: width 0.15s linear;
     }
 
     /* Telemetry */
@@ -259,7 +260,7 @@
     }
 
     .tele-val {
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       color: var(--md-on-surface);
@@ -348,7 +349,62 @@
       height: 46px;
     }
 
-    /* Native MD3 Outlined Text Field */
+    /* Reference Photo Upload Box */
+    .ref-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ref-thumb-wrap {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      background: var(--md-surface-container-high);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      color: var(--md-on-surface-variant);
+    }
+
+    .ref-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .ref-thumb-wrap img.visible {
+      display: block;
+    }
+
+    .ref-controls {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ref-btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ref-btn-group .btn {
+      padding: 9px 14px;
+      font-size: 0.82rem;
+    }
+
+    .ref-hint {
+      font-size: 0.74rem;
+      color: var(--md-on-surface-variant);
+      margin: 0;
+    }
+
+    /* Native MD3 Outlined Field */
     .md-field {
       position: relative;
       width: 100%;
@@ -360,7 +416,7 @@
       background: transparent;
       color: var(--md-on-surface);
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       line-height: 1.45;
       padding: 14px 16px;
       border: 1px solid var(--md-outline);
@@ -388,41 +444,19 @@
       font-weight: 500;
       color: var(--md-on-surface-variant);
       pointer-events: none;
-      transition: color 0.18s ease;
     }
 
     .md-field:focus-within label {
       color: var(--md-primary);
     }
 
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 12px;
+    .field-note {
+      font-size: 0.74rem;
+      color: var(--md-on-surface-variant);
+      margin: 8px 2px 0;
     }
 
-    .chip {
-      border: none;
-      background: var(--md-surface-container-high);
-      color: var(--md-on-secondary-container);
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 500;
-      padding: 7px 12px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: transform 0.25s var(--spring), background-color 0.18s ease;
-    }
-
-    .chip:hover {
-      background: var(--md-surface-container-highest);
-    }
-
-    .chip:active {
-      transform: scale(0.94);
-    }
-
+    /* Section titles & segmented controls */
     .section-title {
       font-size: 0.82rem;
       font-weight: 600;
@@ -488,6 +522,69 @@
       opacity: 0.85;
     }
 
+    /* Sliders */
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.86rem;
+    }
+
+    .slider-val {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--md-primary);
+      font-size: 0.84rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--md-surface-container-highest);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--md-primary);
+      cursor: pointer;
+      transition: transform 0.25s var(--spring);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.22);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 999px;
+      background: var(--md-primary);
+      cursor: pointer;
+    }
+
+    /* Switches */
     .switch-row {
       display: flex;
       align-items: center;
@@ -564,6 +661,7 @@
       grid-template-columns: 1fr auto;
       gap: 8px;
       align-items: center;
+      margin-top: 14px;
     }
 
     .notice-box {
@@ -626,7 +724,7 @@
       background: var(--md-surface-container-low);
       border-radius: 14px;
       padding: 10px 12px;
-      max-height: 118px;
+      max-height: 140px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-word;
@@ -664,14 +762,13 @@
             <path d="M50 3 C64 3 72 13 83 17 C93 21 97 34 97 50 C97 66 93 79 83 83 C72 87 64 97 50 97 C36 97 28 87 17 83 C7 79 3 66 3 50 C3 34 7 21 17 17 C28 13 36 3 50 3 Z"/>
           </svg>
           <svg class="icon-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="4"/>
-            <circle cx="8.5" cy="8.5" r="1.5"/>
-            <polyline points="21 15 16 10 5 21"/>
+            <rect x="4" y="4" width="16" height="16" rx="3"/>
+            <path d="M9 9h.01M15 9h.01M8 15c1.2-1 2.5-1.5 4-1.5s2.8.5 4 1.5"/>
           </svg>
         </div>
         <div class="brand-text">
-          <h1>SD-Turbo Local</h1>
-          <p>Реальная нейросеть Stable Diffusion Turbo локально в браузере (ONNX / WebGPU / WASM)</p>
+          <h1>CIFAR-10 DDPM 32x32</h1>
+          <p>Локальная микро-диффузия (~75 МБ ONNX) + Img2Img (SDEdit)</p>
         </div>
       </div>
       <div class="hw-readout" id="hwReadout">Проверка железа...</div>
@@ -682,15 +779,15 @@
       <section class="preview-column seg-group">
         <div class="seg-card">
           <div class="canvas-stage">
-            <img id="previewImg" alt="Сгенерированное изображение" />
+            <canvas id="outputCanvas" width="384" height="384"></canvas>
             <div class="stage-empty" id="stageEmpty">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
                 <line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
-              <strong>Модель SD-Turbo еще не загружена</strong>
-              <span>Нажмите «Загрузить модель», чтобы скачать веса ONNX один раз в локальный кэш браузера и генерировать локально без API.</span>
+              <strong>Реальная диффузия 32x32 (~75 МБ)</strong>
+              <span>Можно генерировать с нуля или загрузить свое фото (Img2Img / SDEdit), чтобы нейросеть перерисовала его в проклятый CIFAR-10 слоп.</span>
             </div>
             <div class="stage-progress" id="progressWrap">
               <div class="stage-progress-bar" id="progressBar"></div>
@@ -704,12 +801,12 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="5 3 19 12 5 21 5 3"/>
               </svg>
-              <span id="primaryBtnLabel">Загрузить модель</span>
+              <span id="primaryBtnLabel">Сгенерировать слоп</span>
             </button>
-            <button type="button" class="btn btn-tonal" id="abortBtn" disabled title="Остановить текущую генерацию">
+            <button type="button" class="btn btn-tonal" id="stopBtn" disabled>
               <span>Стоп</span>
             </button>
-            <button type="button" class="btn btn-surface btn-icon" id="downloadBtn" disabled aria-label="Скачать PNG" title="Скачать PNG">
+            <button type="button" class="btn btn-surface btn-icon" id="downloadBtn" disabled aria-label="Скачать" title="Скачать">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
@@ -723,11 +820,11 @@
           <div class="telemetry-grid">
             <div class="tele-cell">
               <span class="tele-label">Статус</span>
-              <span class="tele-val" id="statStatus">Не загружена</span>
+              <span class="tele-val" id="statStatus">Готов</span>
             </div>
             <div class="tele-cell">
-              <span class="tele-label">Бэкенд</span>
-              <span class="tele-val" id="statBackend">—</span>
+              <span class="tele-label">Шаг</span>
+              <span class="tele-val" id="statStep">—</span>
             </div>
             <div class="tele-cell">
               <span class="tele-label">Время</span>
@@ -737,38 +834,115 @@
         </div>
 
         <div class="seg-card">
-          <div class="log-box" id="logBox">Инициализация модуля web-txt2img (ONNX Runtime Web)...</div>
+          <div class="log-box" id="logBox">Инициализация ONNX Runtime Web...</div>
         </div>
       </section>
 
       <!-- Controls Column -->
       <section class="controls-column seg-group">
-        <!-- Hardware Notice -->
         <div class="seg-card">
           <div class="notice-box" id="hwNotice">
-            Проверка поддержки WebGPU и доступной памяти устройства...
+            Проверка поддержки WebGPU и ONNX Runtime Web...
           </div>
         </div>
 
-        <!-- Prompt Card -->
+        <!-- Photo & Text Guidance Card -->
         <div class="seg-card">
-          <div class="md-field">
-            <textarea id="promptInput" rows="2" placeholder=" ">a fluffy ginger cat in a misty pine forest at sunset, soft light, photo</textarea>
-            <label for="promptInput">Промпт для SD-Turbo (лучше на английском)</label>
+          <div class="section-title">Подсказка через фото (Img2Img / SDEdit)</div>
+          <div class="ref-row">
+            <div class="ref-thumb-wrap" id="refThumbWrap">
+              <img id="refThumb" alt="Референс" />
+              <svg id="refPlaceholderIcon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+            </div>
+            <div class="ref-controls">
+              <div class="ref-btn-group">
+                <input type="file" id="refFileInput" accept="image/*" style="display: none;" />
+                <button type="button" class="btn btn-tonal" id="pickRefBtn">Выбрать фото</button>
+                <button type="button" class="btn btn-surface" id="clearRefBtn" disabled>Убрать</button>
+              </div>
+              <p class="ref-hint" id="refStatus">Без фото: генерация с чистого шума</p>
+            </div>
           </div>
-          <div class="chip-row" id="presetChips">
-            <button type="button" class="chip" data-prompt="a fluffy ginger cat in a misty pine forest at sunset, soft light, photo">Кот на закате</button>
-            <button type="button" class="chip" data-prompt="cyberpunk soviet apartment block at night, neon signs, rain reflections, cinematic">Хрущевка неон</button>
-            <button type="button" class="chip" data-prompt="a tired programmer at a desk at night, glowing monitor light, lo-fi aesthetic">Программист ночью</button>
-            <button type="button" class="chip" data-prompt="retro lada car parked by the sea at golden hour, film photography">Жигули у моря</button>
-            <button type="button" class="chip" data-prompt="astronaut standing on the moon looking at glowing nebula, sci-fi art">Космос и луна</button>
-            <button type="button" class="chip" data-prompt="a cute dog in snowy winter forest, warm scarf, soft bokeh">Собака зимой</button>
+
+          <div class="slider-item" style="margin-top: 14px;">
+            <div class="slider-head">
+              <label for="strengthSlider">Сила перерисовки фото (SDEdit)</label>
+              <span class="slider-val" id="strengthVal">65%</span>
+            </div>
+            <input type="range" id="strengthSlider" min="30" max="95" step="5" value="65" />
+          </div>
+
+          <div class="md-field" style="margin-top: 16px;">
+            <textarea id="hintInput" rows="1" placeholder=" "></textarea>
+            <label for="hintInput">Текстовая подсказка (сид + цветовая палитра)</label>
+          </div>
+          <p class="field-note">У этой U-Net нет CLIP-энкодера, поэтому текст не распознает сложные сюжеты — он детерминированно задает сид шума и мягкую цветовую палитру (например: ночь, лес, море, закат, снег, огонь).</p>
+        </div>
+
+        <!-- Quality Presets & Fine Settings Card -->
+        <div class="seg-card">
+          <div class="section-title">Настройки качества</div>
+          <div class="seg-buttons cols-3" id="qualitySelector">
+            <button type="button" class="seg-btn" data-preset="slop">
+              <span>Макс. слоп</span>
+              <small>12 шагов · JPEG</small>
+            </button>
+            <button type="button" class="seg-btn active" data-preset="balanced">
+              <span>Баланс</span>
+              <small>30 шагов</small>
+            </button>
+            <button type="button" class="seg-btn" data-preset="sharp">
+              <span>Макс. четкость</span>
+              <small>60 шагов DDIM</small>
+            </button>
+          </div>
+
+          <div class="slider-list" style="margin-top: 16px;">
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="stepsSlider">Шаги диффузии</label>
+                <span class="slider-val" id="stepsVal">30</span>
+              </div>
+              <input type="range" id="stepsSlider" min="10" max="100" step="5" value="30" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="etaSlider">Хаос сэмплера (eta: 0 = чистый DDIM, 1 = DDPM)</label>
+                <span class="slider-val" id="etaVal">0.50</span>
+              </div>
+              <input type="range" id="etaSlider" min="0" max="100" step="10" value="50" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="jpegSlider">Шакализация JPEG (артефакты сжатия)</label>
+                <span class="slider-val" id="jpegVal">0%</span>
+              </div>
+              <input type="range" id="jpegSlider" min="0" max="100" step="5" value="0" />
+            </div>
           </div>
         </div>
 
-        <!-- Backend & Memory Card -->
+        <!-- Grid, Backend & RAM Card -->
         <div class="seg-card">
-          <div class="section-title">Режим запуска (WebGPU / CPU)</div>
+          <div class="section-title">Режим генерации (кадров за раз)</div>
+          <div class="seg-buttons cols-2" id="gridSelector">
+            <button type="button" class="seg-btn active" data-grid="1">
+              <span>1 фото</span>
+              <small>32x32 быстро</small>
+            </button>
+            <button type="button" class="seg-btn" data-grid="2">
+              <span>Сетка 2x2</span>
+              <small>4 варианта</small>
+            </button>
+          </div>
+
+          <div class="section-title" style="margin-top: 16px;">Бэкенд вычислений</div>
           <div class="seg-buttons cols-3" id="backendSelector">
             <button type="button" class="seg-btn active" data-backend="auto">
               <span>Авто</span>
@@ -776,23 +950,11 @@
             </button>
             <button type="button" class="seg-btn" data-backend="webgpu">
               <span>WebGPU</span>
-              <small>видеокарта</small>
+              <small>GPU ускорение</small>
             </button>
             <button type="button" class="seg-btn" data-backend="wasm">
               <span>CPU WASM</span>
-              <small>без GPU (медл.)</small>
-            </button>
-          </div>
-
-          <div class="section-title" style="margin-top: 16px;">Модель ONNX (кэшируется в браузере)</div>
-          <div class="seg-buttons cols-2" id="modelSelector">
-            <button type="button" class="seg-btn active" data-model="sd-turbo">
-              <span>SD-Turbo</span>
-              <small>1 шаг · 512x512 · ~2.3 ГБ</small>
-            </button>
-            <button type="button" class="seg-btn" data-model="janus-pro-1b">
-              <span>Janus-Pro-1B</span>
-              <small>WebGPU only · ~2.2 ГБ</small>
+              <small>без GPU</small>
             </button>
           </div>
 
@@ -806,14 +968,14 @@
           </div>
         </div>
 
-        <!-- Options & Seed Card -->
+        <!-- Toggles & Seed Card -->
         <div class="seg-card">
           <div class="switch-row">
             <div class="switch-meta">
-              <span class="switch-title">Автовыгрузка из ОЗУ после генерации</span>
-              <span class="switch-desc">Освобождает память сразу после создания картинки (полезно при 4–8 ГБ ОЗУ)</span>
+              <span class="switch-title">Сглаженный апскейл</span>
+              <span class="switch-desc">Мягкое размытие вместо резких пиксельных квадратов</span>
             </div>
-            <button type="button" class="md-switch" id="autoUnloadSwitch" role="switch" aria-checked="false" aria-label="Автовыгрузка из ОЗУ">
+            <button type="button" class="md-switch" id="blurSwitch" role="switch" aria-checked="true" aria-label="Сглаженный апскейл">
               <span class="md-switch-thumb">
                 <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -824,7 +986,7 @@
           <div class="switch-row" style="margin-top: 10px;">
             <div class="switch-meta">
               <span class="switch-title">Случайный сид при каждом запуске</span>
-              <span class="switch-desc">Отключите для воспроизводимого результата (SD-Turbo)</span>
+              <span class="switch-desc">Отключите, чтобы крутить настройки на одном шуме</span>
             </div>
             <button type="button" class="md-switch" id="autoSeedSwitch" role="switch" aria-checked="true" aria-label="Случайный сид">
               <span class="md-switch-thumb">
@@ -834,10 +996,10 @@
             </button>
           </div>
 
-          <div class="seed-row" style="margin-top: 14px;">
+          <div class="seed-row">
             <div class="md-field">
-              <input type="number" id="seedInput" value="42" min="1" max="99999999" />
-              <label for="seedInput">Сид генерации (Seed)</label>
+              <input type="number" id="seedInput" value="1337" min="1" max="99999999" />
+              <label for="seedInput">Сид шума (Seed)</label>
             </div>
             <button type="button" class="btn btn-surface btn-icon" id="randSeedBtn" aria-label="Случайный сид" title="Случайный сид">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -865,44 +1027,74 @@
   <div class="toast" id="toast">Готово</div>
 
   <script type="module">
+    const HF_REPO = 'PeterRabbit/cifar10-ddpm';
+    const HF_API_TREE = `https://huggingface.co/api/models/${HF_REPO}/tree/main`;
+    const HF_RESOLVE = `https://huggingface.co/${HF_REPO}/resolve/main`;
+    const CACHE_NAME = 'cifar10-ddpm-onnx-v1';
+
     const state = {
-      client: null,
-      loadedModel: null,
-      selectedModel: 'sd-turbo',
+      ortReady: false,
+      session: null,
+      modelFileName: null,
       backendMode: 'auto',
-      autoUnload: false,
+      gridSize: 1,
+      steps: 30,
+      eta: 0.5,
+      jpegCrunch: 0,
+      strength: 0.65,
+      refTensor: null, // Float32Array(3*32*32) in [-1, 1] when photo uploaded
+      blurUpscale: true,
       autoSeed: true,
-      seed: 42,
+      seed: 1337,
       busy: false,
-      currentAbort: null,
-      currentUrl: null,
+      stopRequested: false,
       history: [],
       activeHistId: null
     };
 
-    const previewImg = document.getElementById('previewImg');
+    const outputCanvas = document.getElementById('outputCanvas');
+    const outCtx = outputCanvas.getContext('2d');
     const stageEmpty = document.getElementById('stageEmpty');
     const progressWrap = document.getElementById('progressWrap');
     const progressBar = document.getElementById('progressBar');
     const primaryBtn = document.getElementById('primaryBtn');
     const primaryBtnLabel = document.getElementById('primaryBtnLabel');
-    const abortBtn = document.getElementById('abortBtn');
+    const stopBtn = document.getElementById('stopBtn');
     const downloadBtn = document.getElementById('downloadBtn');
     const unloadBtn = document.getElementById('unloadBtn');
     const purgeBtn = document.getElementById('purgeBtn');
-    const promptInput = document.getElementById('promptInput');
+    const refFileInput = document.getElementById('refFileInput');
+    const pickRefBtn = document.getElementById('pickRefBtn');
+    const clearRefBtn = document.getElementById('clearRefBtn');
+    const refThumb = document.getElementById('refThumb');
+    const refPlaceholderIcon = document.getElementById('refPlaceholderIcon');
+    const refStatus = document.getElementById('refStatus');
+    const strengthSlider = document.getElementById('strengthSlider');
+    const strengthVal = document.getElementById('strengthVal');
+    const hintInput = document.getElementById('hintInput');
+    const stepsSlider = document.getElementById('stepsSlider');
+    const etaSlider = document.getElementById('etaSlider');
+    const jpegSlider = document.getElementById('jpegSlider');
+    const stepsVal = document.getElementById('stepsVal');
+    const etaVal = document.getElementById('etaVal');
+    const jpegVal = document.getElementById('jpegVal');
+    const blurSwitch = document.getElementById('blurSwitch');
+    const autoSeedSwitch = document.getElementById('autoSeedSwitch');
     const seedInput = document.getElementById('seedInput');
     const randSeedBtn = document.getElementById('randSeedBtn');
-    const autoUnloadSwitch = document.getElementById('autoUnloadSwitch');
-    const autoSeedSwitch = document.getElementById('autoSeedSwitch');
     const statStatus = document.getElementById('statStatus');
-    const statBackend = document.getElementById('statBackend');
+    const statStep = document.getElementById('statStep');
     const statTime = document.getElementById('statTime');
     const hwReadout = document.getElementById('hwReadout');
     const hwNotice = document.getElementById('hwNotice');
     const logBox = document.getElementById('logBox');
     const historyGrid = document.getElementById('historyGrid');
     const toastEl = document.getElementById('toast');
+
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = 32;
+    tileCanvas.height = 32;
+    const tileCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
 
     let hasUserGesture = false;
     window.addEventListener('pointerdown', () => { hasUserGesture = true; }, { once: true, passive: true });
@@ -913,7 +1105,7 @@
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
     }
 
     function haptic(pattern) {
@@ -929,197 +1121,493 @@
       logBox.scrollTop = logBox.scrollHeight;
     }
 
-    function autoResizeTextarea() {
-      promptInput.style.height = 'auto';
-      promptInput.style.height = Math.max(54, promptInput.scrollHeight) + 'px';
+    function autoResizeHint() {
+      hintInput.style.height = 'auto';
+      hintInput.style.height = Math.max(48, hintInput.scrollHeight) + 'px';
     }
 
-    function updatePrimaryButton() {
-      if (state.busy) {
-        primaryBtn.disabled = true;
-        abortBtn.disabled = !state.currentAbort;
-        return;
+    function updateButtons() {
+      primaryBtn.disabled = state.busy || !state.ortReady;
+      stopBtn.disabled = !state.busy;
+      unloadBtn.disabled = state.busy || !state.session;
+      purgeBtn.disabled = state.busy;
+      clearRefBtn.disabled = state.busy || !state.refTensor;
+      primaryBtnLabel.textContent = state.busy
+        ? 'Диффузия...'
+        : (state.refTensor ? 'Перерисовать фото' : 'Сгенерировать слоп');
+    }
+
+    // --- Seeded RNG & String Hash ---
+    function hashString(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
       }
-      primaryBtn.disabled = !state.client;
-      abortBtn.disabled = true;
-      unloadBtn.disabled = !state.loadedModel;
-      if (state.loadedModel === state.selectedModel) {
-        primaryBtnLabel.textContent = 'Сгенерировать';
-      } else {
-        primaryBtnLabel.textContent = 'Загрузить и сгенерировать';
+      return h >>> 0;
+    }
+
+    function mulberry32(a) {
+      let t = a >>> 0;
+      return function () {
+        t += 0x6D2B79F5;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function fillGaussian(arr, rng) {
+      for (let i = 0; i < arr.length; i += 2) {
+        const u1 = Math.max(1e-7, rng());
+        const u2 = rng();
+        const mag = Math.sqrt(-2.0 * Math.log(u1));
+        arr[i] = mag * Math.cos(2.0 * Math.PI * u2);
+        if (i + 1 < arr.length) arr[i + 1] = mag * Math.sin(2.0 * Math.PI * u2);
       }
     }
 
-    function getBackendPreference() {
-      if (state.selectedModel === 'janus-pro-1b') return ['webgpu'];
-      if (state.backendMode === 'webgpu') return ['webgpu'];
-      if (state.backendMode === 'wasm') return ['wasm'];
-      return ['webgpu', 'wasm'];
+    // --- Soft Color Palette Tensor for Text Hint (used with high SDEdit strength ~0.85 when no photo) ---
+    function buildTextPaletteTensor(text) {
+      const lower = (text || '').toLowerCase().trim();
+      if (!lower) return null;
+      const rules = [
+        { k: ['ноч', 'темн', 'космос', 'night', 'dark', 'space'], top: [0.06, 0.08, 0.18], bot: [0.10, 0.11, 0.16] },
+        { k: ['лес', 'дерев', 'трав', 'лягуш', 'зелен', 'forest', 'green', 'frog'], top: [0.42, 0.62, 0.72], bot: [0.14, 0.44, 0.16] },
+        { k: ['мор', 'океан', 'вод', 'корабл', 'син', 'sea', 'ocean', 'blue', 'ship'], top: [0.46, 0.70, 0.90], bot: [0.10, 0.34, 0.68] },
+        { k: ['закат', 'огон', 'красн', 'рыж', 'sunset', 'fire', 'red', 'orange'], top: [0.92, 0.38, 0.22], bot: [0.48, 0.22, 0.18] },
+        { k: ['снег', 'зим', 'бел', 'snow', 'winter', 'white'], top: [0.74, 0.84, 0.94], bot: [0.88, 0.92, 0.96] },
+        { k: ['неб', 'самолет', 'птиц', 'sky', 'plane', 'bird'], top: [0.24, 0.56, 0.92], bot: [0.64, 0.80, 0.94] }
+      ];
+      let chosen = null;
+      for (const r of rules) {
+        if (r.k.some((w) => lower.includes(w))) {
+          chosen = r;
+          break;
+        }
+      }
+      if (!chosen) return null;
+
+      const out = new Float32Array(3 * 32 * 32);
+      const area = 32 * 32;
+      for (let y = 0; y < 32; y++) {
+        const ty = y / 31;
+        const r = chosen.top[0] * (1 - ty) + chosen.bot[0] * ty;
+        const g = chosen.top[1] * (1 - ty) + chosen.bot[1] * ty;
+        const b = chosen.top[2] * (1 - ty) + chosen.bot[2] * ty;
+        for (let x = 0; x < 32; x++) {
+          const i = y * 32 + x;
+          out[i] = r * 2 - 1;
+          out[i + area] = g * 2 - 1;
+          out[i + area * 2] = b * 2 - 1;
+        }
+      }
+      return out;
     }
 
-    async function initRuntime() {
-      const cores = navigator.hardwareConcurrency || '?';
-      const mem = navigator.deviceMemory ? `~${navigator.deviceMemory} ГБ ОЗУ` : 'ОЗУ н/д';
-      const hasWebGPU = Boolean(navigator.gpu);
-
-      hwReadout.textContent = `${hasWebGPU ? 'WebGPU' : 'Без WebGPU'} · ${cores} ядер · ${mem}`;
-
-      if (!hasWebGPU) {
-        hwNotice.classList.add('warn');
-        hwNotice.textContent =
-          'В этом браузере не обнаружен WebGPU. SD-Turbo попробует запуститься через CPU (WASM) — это медленнее и требует ~3–4 ГБ свободной ОЗУ. Для быстрой локальной генерации откройте файл напрямую в Chrome/Edge 113+ с включенным WebGPU.';
-      } else {
-        hwNotice.textContent =
-          'WebGPU доступен. При первом запуске браузер скачает открытые веса SD-Turbo (~2.3 ГБ) в локальный Cache Storage. Все последующие генерации выполняются 100% локально на вашем устройстве без интернета и API.';
+    // --- Linear DDPM Beta Schedule (T = 1000) ---
+    const T_MAX = 1000;
+    const betas = new Float64Array(T_MAX);
+    const alphas = new Float64Array(T_MAX);
+    const alphaBars = new Float64Array(T_MAX);
+    {
+      const betaStart = 0.0001;
+      const betaEnd = 0.02;
+      let prod = 1.0;
+      for (let t = 0; t < T_MAX; t++) {
+        const b = betaStart + (betaEnd - betaStart) * (t / (T_MAX - 1));
+        betas[t] = b;
+        alphas[t] = 1.0 - b;
+        prod *= alphas[t];
+        alphaBars[t] = prod;
       }
+    }
 
+    // --- Load & Resize Reference Image to 32x32 CHW [-1, 1] ---
+    function loadReferencePhoto(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          // Center-crop square -> 32x32
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) * 0.5;
+          const sy = (img.height - side) * 0.5;
+          tileCtx.clearRect(0, 0, 32, 32);
+          tileCtx.imageSmoothingEnabled = true;
+          tileCtx.imageSmoothingQuality = 'high';
+          tileCtx.drawImage(img, sx, sy, side, side, 0, 0, 32, 32);
+
+          const px = tileCtx.getImageData(0, 0, 32, 32).data;
+          const tensor = new Float32Array(3 * 32 * 32);
+          const area = 32 * 32;
+          for (let i = 0; i < area; i++) {
+            const p = i * 4;
+            tensor[i] = (px[p] / 255) * 2 - 1;
+            tensor[i + area] = (px[p + 1] / 255) * 2 - 1;
+            tensor[i + area * 2] = (px[p + 2] / 255) * 2 - 1;
+          }
+          state.refTensor = tensor;
+          refThumb.src = reader.result;
+          refThumb.classList.add('visible');
+          refPlaceholderIcon.style.display = 'none';
+          refStatus.textContent = `Фото загружено (${file.name}) -> Img2Img активен`;
+          appendLog(`[IMG2IMG] Загружен референс 32x32 из ${file.name}.`);
+          updateButtons();
+          showToast('Фото готово для перерисовки');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // --- HF Discovery & Cache ---
+    async function resolveOnnxFiles() {
+      if (state.modelFileName) return state.modelFileName;
+      appendLog(`[HF] Поиск .onnx файла в ${HF_REPO}...`);
+      const resp = await fetch(HF_API_TREE);
+      if (!resp.ok) throw new Error(`Hugging Face API HTTP ${resp.status}`);
+      const files = await resp.json();
+      const onnxFile = files.find((f) => f.path && f.path.endsWith('.onnx'));
+      if (!onnxFile) throw new Error('В репозитории не найден .onnx файл');
+      const dataFile = files.find((f) => f.path && f.path === onnxFile.path + '_data');
+      state.modelFileName = { onnx: onnxFile.path, data: dataFile ? dataFile.path : null };
+      appendLog(`[HF] Найден файл: ${onnxFile.path}` + (dataFile ? ` (+ ${dataFile.path})` : ''));
+      return state.modelFileName;
+    }
+
+    async function fetchCachedBuffer(relPath, label) {
+      const url = `${HF_RESOLVE}/${relPath}`;
+      let cache = null;
       try {
-        appendLog('[BOOT] Подключение web-txt2img@0.3.1 (ONNX Runtime Web)...', true);
-        const mod = await import('https://cdn.jsdelivr.net/npm/web-txt2img@0.3.1/+esm');
-        const ClientCtor = mod.Txt2ImgWorkerClient || (mod.default && mod.default.Txt2ImgWorkerClient);
-        if (!ClientCtor) {
-          throw new Error('Txt2ImgWorkerClient не найден в модуле web-txt2img');
+        if ('caches' in window) cache = await caches.open(CACHE_NAME);
+      } catch (_) {}
+
+      if (cache) {
+        const cached = await cache.match(url);
+        if (cached) {
+          appendLog(`[CACHE] ${label} загружен из кэша браузера.`);
+          return await cached.arrayBuffer();
         }
-        state.client = ClientCtor.createDefault();
-        const caps = await state.client.detect();
-        statBackend.textContent = caps && caps.webgpu ? 'WebGPU готов' : 'WASM (CPU)';
-        statStatus.textContent = 'Готов к загрузке';
-        appendLog(`[READY] detect: webgpu=${Boolean(caps && caps.webgpu)}, wasm=${Boolean(caps && caps.wasm)}`);
-      } catch (err) {
-        statStatus.textContent = 'Ошибка движка';
-        hwNotice.classList.add('warn');
-        hwNotice.textContent =
-          'Не удалось инициализировать Worker-движок ONNX в этой среде предпросмотра. Скачайте этот HTML-файл и откройте его через локальный сервер (например, npx serve или python -m http.server) в Chrome/Edge.';
-        appendLog(`[ERROR] ${err && err.message ? err.message : String(err)}`);
       }
-      updatePrimaryButton();
+
+      appendLog(`[NET] Скачивание ${label}...`);
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} при скачивании ${relPath}`);
+
+      const total = parseInt(resp.headers.get('content-length') || '0', 10);
+      const reader = resp.body ? resp.body.getReader() : null;
+      if (!reader) {
+        const buf = await resp.arrayBuffer();
+        if (cache) {
+          try { await cache.put(url, new Response(buf)); } catch (_) {}
+        }
+        return buf;
+      }
+
+      const chunks = [];
+      let loaded = 0;
+      let lastPct = -1;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.byteLength;
+        if (total > 0) {
+          const pct = Math.round((loaded / total) * 100);
+          if (pct !== lastPct) {
+            lastPct = pct;
+            progressBar.style.width = Math.max(4, pct) + '%';
+            statStatus.textContent = `Загрузка ${pct}%`;
+          }
+        } else {
+          statStatus.textContent = `${(loaded / 1048576).toFixed(1)} МБ`;
+        }
+      }
+
+      const merged = new Uint8Array(loaded);
+      let off = 0;
+      for (const c of chunks) {
+        merged.set(c, off);
+        off += c.byteLength;
+      }
+
+      if (cache) {
+        try {
+          await cache.put(url, new Response(merged.buffer, {
+            headers: { 'Content-Type': 'application/octet-stream' }
+          }));
+          appendLog(`[CACHE] Сохранено (${(loaded / 1048576).toFixed(1)} МБ).`);
+        } catch (e) {
+          appendLog(`[WARN] Кэш недоступен: ${e.message || e}`);
+        }
+      }
+      return merged.buffer;
     }
 
-    async function ensureModelLoaded() {
-      if (state.loadedModel === state.selectedModel) return true;
-      if (state.loadedModel) {
-        appendLog(`[UNLOAD] Выгрузка ${state.loadedModel}...`);
-        await state.client.unload();
-        state.loadedModel = null;
-      }
-
-      const prefs = getBackendPreference();
-      statStatus.textContent = 'Загрузка весов...';
-      progressWrap.classList.add('active');
-      progressBar.style.width = '4%';
-      appendLog(`[LOAD] Загрузка ${state.selectedModel} (backend: ${prefs.join(' -> ')})...`);
-
-      const res = await state.client.load(
-        state.selectedModel,
-        { backendPreference: prefs },
-        (p) => {
-          const pct = typeof p.pct === 'number' ? Math.max(2, Math.min(100, Math.round(p.pct))) : null;
-          if (pct !== null) progressBar.style.width = pct + '%';
-          const phase = p.phase || 'loading';
-          statStatus.textContent = pct !== null ? `${phase} ${pct}%` : phase;
-          if (p.message) appendLog(`[LOAD] ${p.message}`);
-        }
-      );
-
-      if (res && res.ok === false) {
-        throw new Error(res.reason || res.message || 'Не удалось загрузить модель');
-      }
-
-      state.loadedModel = state.selectedModel;
-      statStatus.textContent = 'В памяти';
-      statBackend.textContent = (res && res.backend) ? String(res.backend).toUpperCase() : prefs[0].toUpperCase();
-      appendLog(`[LOADED] ${state.selectedModel} готова к инференсу.`);
-      return true;
+    function getExecutionProviders() {
+      const hasWebGPU = Boolean(navigator.gpu);
+      if (state.backendMode === 'wasm') return ['wasm'];
+      if (state.backendMode === 'webgpu') return ['webgpu'];
+      return hasWebGPU ? ['webgpu', 'wasm'] : ['wasm'];
     }
 
-    async function handlePrimaryAction() {
-      if (!state.client || state.busy) return;
+    async function ensureSession() {
+      if (state.session) return state.session;
+      const files = await resolveOnnxFiles();
+      const onnxBuf = await fetchCachedBuffer(files.onnx, files.onnx);
+      const eps = getExecutionProviders();
+      const opts = {
+        executionProviders: eps,
+        graphOptimizationLevel: 'all'
+      };
+      if (files.data) {
+        const dataBuf = await fetchCachedBuffer(files.data, files.data);
+        opts.externalData = [{ path: files.data, data: new Uint8Array(dataBuf) }];
+      }
+      statStatus.textContent = 'Компиляция U-Net...';
+      appendLog(`[ORT] Инициализация U-Net (${eps.join(' -> ')})...`);
+      state.session = await window.ort.InferenceSession.create(onnxBuf, opts);
+      appendLog(`[ORT] Готово! Входы: [${state.session.inputNames.join(', ')}]`);
+      updateButtons();
+      return state.session;
+    }
+
+    let detectedTimeType = null;
+
+    async function runUnetStep(session, xData, tVal) {
+      const names = session.inputNames;
+      const xName = names.find((n) => n === 'x' || n.includes('sample') || n.includes('input') || n.includes('image')) || names[0];
+      const tName = names.find((n) => n === 't' || n.includes('time') || n.includes('step')) || names[1];
+      const xTensor = new window.ort.Tensor('float32', xData, [1, 3, 32, 32]);
+
+      const makeTime = (kind) => {
+        if (kind === 'int64') return new window.ort.Tensor('int64', BigInt64Array.from([BigInt(tVal)]), [1]);
+        if (kind === 'int32') return new window.ort.Tensor('int32', Int32Array.from([tVal]), [1]);
+        return new window.ort.Tensor('float32', Float32Array.from([tVal]), [1]);
+      };
+
+      const order = detectedTimeType ? [detectedTimeType] : ['int64', 'float32', 'int32'];
+      let lastErr = null;
+      for (const kind of order) {
+        try {
+          const out = await session.run({ [xName]: xTensor, [tName]: makeTime(kind) });
+          detectedTimeType = kind;
+          return out[session.outputNames[0]].data;
+        } catch (err) {
+          lastErr = err;
+          if (detectedTimeType) throw err;
+        }
+      }
+      throw lastErr || new Error('Ошибка запуска U-Net');
+    }
+
+    function drawTile(chwData, cellIndex, gridSize) {
+      const imgData = tileCtx.createImageData(32, 32);
+      const rgba = imgData.data;
+      const area = 32 * 32;
+      for (let i = 0; i < area; i++) {
+        const r = Math.max(0, Math.min(255, Math.round((chwData[i] * 0.5 + 0.5) * 255)));
+        const g = Math.max(0, Math.min(255, Math.round((chwData[i + area] * 0.5 + 0.5) * 255)));
+        const b = Math.max(0, Math.min(255, Math.round((chwData[i + area * 2] * 0.5 + 0.5) * 255)));
+        const p = i * 4;
+        rgba[p] = r;
+        rgba[p + 1] = g;
+        rgba[p + 2] = b;
+        rgba[p + 3] = 255;
+      }
+      tileCtx.putImageData(imgData, 0, 0);
+
+      const cellW = outputCanvas.width / gridSize;
+      const col = cellIndex % gridSize;
+      const row = Math.floor(cellIndex / gridSize);
+
+      outCtx.save();
+      outCtx.imageSmoothingEnabled = state.blurUpscale;
+      outCtx.imageSmoothingQuality = state.blurUpscale ? 'high' : 'low';
+      outCtx.drawImage(tileCanvas, col * cellW, row * cellW, cellW, cellW);
+      outCtx.restore();
+
+      outputCanvas.classList.add('visible');
+      stageEmpty.style.display = 'none';
+      downloadBtn.disabled = false;
+    }
+
+    function applyJpegCrunch(levelPct) {
+      return new Promise((resolve) => {
+        if (levelPct <= 0) {
+          resolve();
+          return;
+        }
+        const ratio = levelPct / 100;
+        const passes = Math.max(1, Math.round(ratio * 4));
+        const q = Math.max(0.03, 0.65 - ratio * 0.60);
+        let step = 0;
+        function nextPass() {
+          if (step >= passes) {
+            resolve();
+            return;
+          }
+          step++;
+          const url = outputCanvas.toDataURL('image/jpeg', q);
+          const img = new Image();
+          img.onload = () => {
+            outCtx.drawImage(img, 0, 0, outputCanvas.width, outputCanvas.height);
+            nextPass();
+          };
+          img.onerror = () => resolve();
+          img.src = url;
+        }
+        nextPass();
+      });
+    }
+
+    function nextFrame() {
+      return new Promise((r) => requestAnimationFrame(r));
+    }
+
+    // --- Main DDIM / DDPM + SDEdit Img2Img Loop ---
+    async function generate() {
+      if (state.busy || !state.ortReady) return;
       haptic(14);
       state.busy = true;
-      updatePrimaryButton();
+      state.stopRequested = false;
+      updateButtons();
 
-      const prompt = promptInput.value.trim();
-      if (!prompt) {
-        showToast('Введите промпт');
-        state.busy = false;
-        updatePrimaryButton();
-        return;
-      }
-
+      const hintText = hintInput.value.trim();
       if (state.autoSeed) {
-        state.seed = Math.floor(Math.random() * 9999999) + 1;
+        const randPart = Math.floor(Math.random() * 9999999) + 1;
+        state.seed = hintText ? ((hashString(hintText) ^ randPart) >>> 0) % 9999999 + 1 : randPart;
       } else {
         const parsed = parseInt(seedInput.value, 10);
-        state.seed = Number.isFinite(parsed) && parsed > 0 ? parsed : 42;
+        const baseSeed = Number.isFinite(parsed) && parsed > 0 ? parsed : 1337;
+        state.seed = hintText ? ((hashString(hintText) ^ baseSeed) >>> 0) % 9999999 + 1 : baseSeed;
       }
       seedInput.value = state.seed;
 
       const t0 = performance.now();
+      progressWrap.classList.add('active');
+      progressBar.style.width = '4%';
+
       try {
-        await ensureModelLoaded();
+        const session = await ensureSession();
+        const totalImages = state.gridSize * state.gridSize;
+        const eta = state.eta;
 
-        statStatus.textContent = 'Генерация...';
-        progressWrap.classList.add('active');
-        progressBar.style.width = '10%';
-        appendLog(`[GEN] prompt="${prompt}" seed=${state.seed}`);
+        // Decide reference tensor: uploaded photo > text color palette > pure noise
+        const textPalette = !state.refTensor ? buildTextPaletteTensor(hintText) : null;
+        const guideTensor = state.refTensor || textPalette;
+        const effStrength = state.refTensor ? state.strength : (textPalette ? 0.86 : 1.0);
+        const tStart = guideTensor ? Math.max(50, Math.min(T_MAX - 1, Math.round(effStrength * (T_MAX - 1)))) : (T_MAX - 1);
 
-        const req = state.client.generate(
-          { prompt, seed: state.seed },
-          (e) => {
-            const pct = typeof e.pct === 'number' ? Math.max(5, Math.min(99, Math.round(e.pct))) : null;
-            if (pct !== null) progressBar.style.width = pct + '%';
-            if (e.phase) statStatus.textContent = e.phase;
-          }
-        );
-
-        state.currentAbort = req.abort;
-        updatePrimaryButton();
-
-        const result = await req.promise;
-        state.currentAbort = null;
-
-        if (!result || !result.ok || !result.blob) {
-          throw new Error((result && (result.reason || result.message)) || 'Генерация прервана или завершилась ошибкой');
+        // Scale step count proportionally for SDEdit so img2img is fast
+        const steps = guideTensor ? Math.max(6, Math.round(state.steps * effStrength)) : state.steps;
+        const schedule = [];
+        for (let i = 0; i < steps; i++) {
+          const tVal = Math.round(((steps - 1 - i) / Math.max(1, steps - 1)) * tStart);
+          schedule.push(tVal);
         }
 
-        const url = URL.createObjectURL(result.blob);
-        state.currentUrl = url;
-        previewImg.src = url;
-        previewImg.classList.add('visible');
-        stageEmpty.style.display = 'none';
-        downloadBtn.disabled = false;
+        const modeDesc = state.refTensor
+          ? `Img2Img SDEdit (strength=${Math.round(effStrength * 100)}%, tStart=${tStart})`
+          : (textPalette ? `Text Palette SDEdit (tStart=${tStart})` : 'Unconditional (noise)');
+        appendLog(`[RUN] ${modeDesc}, ${steps} шагов, eta=${eta.toFixed(2)}, seed=${state.seed}`);
+
+        outCtx.fillStyle = '#140506';
+        outCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+
+        const totalStepsAll = totalImages * steps;
+        let doneSteps = 0;
+
+        for (let imgIdx = 0; imgIdx < totalImages; imgIdx++) {
+          if (state.stopRequested) break;
+          const rng = mulberry32(state.seed + imgIdx * 7919);
+          const x = new Float32Array(3 * 32 * 32);
+          const z = new Float32Array(3 * 32 * 32);
+          const x0Pred = new Float32Array(3 * 32 * 32);
+          fillGaussian(x, rng);
+
+          // Forward diffusion for SDEdit if guideTensor is active
+          if (guideTensor) {
+            const abStart = alphaBars[tStart];
+            const sSignal = Math.sqrt(abStart);
+            const sNoise = Math.sqrt(1.0 - abStart);
+            for (let i = 0; i < x.length; i++) {
+              x[i] = sSignal * guideTensor[i] + sNoise * x[i];
+            }
+          }
+
+          for (let s = 0; s < steps; s++) {
+            if (state.stopRequested) break;
+            const t = schedule[s];
+            const tPrev = s + 1 < steps ? schedule[s + 1] : -1;
+
+            const eps = await runUnetStep(session, x, t);
+
+            const abT = alphaBars[t];
+            const sqrtAbT = Math.sqrt(abT);
+            const sqrtOneMinusAbT = Math.sqrt(1.0 - abT);
+            const abPrev = tPrev >= 0 ? alphaBars[tPrev] : 1.0;
+
+            for (let i = 0; i < x.length; i++) {
+              let pred = (x[i] - sqrtOneMinusAbT * eps[i]) / sqrtAbT;
+              if (pred < -1) pred = -1;
+              else if (pred > 1) pred = 1;
+              x0Pred[i] = pred;
+            }
+
+            if (tPrev >= 0) {
+              const sigma = eta * Math.sqrt(((1.0 - abPrev) / (1.0 - abT)) * (1.0 - abT / abPrev));
+              const dirCoeff = Math.sqrt(Math.max(0, 1.0 - abPrev - sigma * sigma));
+              const sqrtAbPrev = Math.sqrt(abPrev);
+              if (sigma > 0) fillGaussian(z, rng);
+              for (let i = 0; i < x.length; i++) {
+                x[i] = sqrtAbPrev * x0Pred[i] + dirCoeff * eps[i] + (sigma > 0 ? sigma * z[i] : 0);
+              }
+            } else {
+              x.set(x0Pred);
+            }
+
+            doneSteps++;
+            statStatus.textContent = totalImages > 1 ? `Кадр ${imgIdx + 1}/${totalImages}` : 'Диффузия...';
+            statStep.textContent = `${s + 1}/${steps}`;
+            progressBar.style.width = Math.round((doneSteps / totalStepsAll) * 95) + '%';
+
+            drawTile(x0Pred, imgIdx, state.gridSize);
+            await nextFrame();
+          }
+        }
+
+        if (!state.stopRequested && state.jpegCrunch > 0) {
+          await applyJpegCrunch(state.jpegCrunch);
+        }
 
         const sec = ((performance.now() - t0) / 1000).toFixed(1);
         statTime.textContent = `${sec} с`;
-        statStatus.textContent = 'Готово';
+        statStatus.textContent = state.stopRequested ? 'Остановлено' : 'Готово';
         progressBar.style.width = '100%';
-        appendLog(`[DONE] Сгенерировано локально за ${sec}с.`);
+        appendLog(`[DONE] Завершено за ${sec}с (JPEG=${state.jpegCrunch}%).`);
 
-        saveToHistory(prompt, state.seed, url);
-        haptic([12, 20, 14]);
-
-        if (state.autoUnload) {
-          appendLog('[RAM] Автовыгрузка модели из ОЗУ...');
-          await state.client.unload();
-          state.loadedModel = null;
-          statStatus.textContent = 'Выгружена из ОЗУ';
+        if (!state.stopRequested) {
+          saveToHistory(state.seed, outputCanvas.toDataURL('image/png'));
+          haptic([12, 20, 14]);
         }
       } catch (err) {
-        state.currentAbort = null;
         statStatus.textContent = 'Ошибка';
         const msg = err && err.message ? err.message : String(err);
         appendLog(`[ERROR] ${msg}`);
-        showToast('Ошибка генерации — проверь лог');
+        showToast('Ошибка — подробности в логе');
       } finally {
         state.busy = false;
-        setTimeout(() => progressWrap.classList.remove('active'), 350);
-        updatePrimaryButton();
+        setTimeout(() => progressWrap.classList.remove('active'), 300);
+        updateButtons();
       }
     }
 
-    function saveToHistory(prompt, seed, url) {
+    function saveToHistory(seed, dataUrl) {
       const id = Date.now() + '_' + Math.floor(Math.random() * 1000);
-      state.history.unshift({ id, prompt, seed, url });
+      state.history.unshift({ id, seed, dataUrl });
       if (state.history.length > 10) state.history.pop();
       state.activeHistId = id;
       renderHistory();
@@ -1135,86 +1623,157 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'hist-item' + (item.id === state.activeHistId ? ' active' : '');
-        btn.title = `${item.prompt} (seed: ${item.seed})`;
+        btn.title = `seed: ${item.seed}`;
         const img = document.createElement('img');
-        img.src = item.url;
-        img.alt = item.prompt;
+        img.src = item.dataUrl;
+        img.alt = `CIFAR-10 seed ${item.seed}`;
         btn.appendChild(img);
         btn.addEventListener('click', () => {
           haptic(10);
           state.activeHistId = item.id;
-          state.currentUrl = item.url;
-          previewImg.src = item.url;
-          previewImg.classList.add('visible');
-          stageEmpty.style.display = 'none';
-          promptInput.value = item.prompt;
-          autoResizeTextarea();
           seedInput.value = item.seed;
           state.seed = item.seed;
-          downloadBtn.disabled = false;
+          const restore = new Image();
+          restore.onload = () => {
+            outCtx.drawImage(restore, 0, 0, outputCanvas.width, outputCanvas.height);
+            outputCanvas.classList.add('visible');
+            stageEmpty.style.display = 'none';
+            downloadBtn.disabled = false;
+          };
+          restore.src = item.dataUrl;
           renderHistory();
         });
         historyGrid.appendChild(btn);
       });
     }
 
-    // --- Event Listeners ---
-    promptInput.addEventListener('input', autoResizeTextarea);
-    promptInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        handlePrimaryAction();
+    function applyQualityPreset(preset) {
+      if (preset === 'slop') {
+        state.steps = 12;
+        state.eta = 1.0;
+        state.jpegCrunch = 75;
+        state.blurUpscale = false;
+      } else if (preset === 'sharp') {
+        state.steps = 60;
+        state.eta = 0.0;
+        state.jpegCrunch = 0;
+        state.blurUpscale = true;
+      } else {
+        state.steps = 30;
+        state.eta = 0.5;
+        state.jpegCrunch = 0;
+        state.blurUpscale = true;
       }
-    });
+      stepsSlider.value = String(state.steps);
+      stepsVal.textContent = String(state.steps);
+      etaSlider.value = String(Math.round(state.eta * 100));
+      etaVal.textContent = state.eta.toFixed(2);
+      jpegSlider.value = String(state.jpegCrunch);
+      jpegVal.textContent = state.jpegCrunch + '%';
+      blurSwitch.setAttribute('aria-checked', String(state.blurUpscale));
+    }
 
-    primaryBtn.addEventListener('click', handlePrimaryAction);
+    function initRuntime() {
+      const cores = navigator.hardwareConcurrency || '?';
+      const mem = navigator.deviceMemory ? `~${navigator.deviceMemory} ГБ ОЗУ` : 'ОЗУ н/д';
+      const hasWebGPU = Boolean(navigator.gpu);
+      hwReadout.textContent = `${hasWebGPU ? 'WebGPU' : 'Без WebGPU'} · ${cores} ядер · ${mem}`;
 
-    abortBtn.addEventListener('click', async () => {
-      if (!state.currentAbort) return;
-      haptic(16);
-      try {
-        await state.currentAbort();
-        appendLog('[ABORT] Генерация отменена пользователем.');
-        showToast('Остановлено');
-      } catch (_) {}
+      if (!window.ort) {
+        statStatus.textContent = 'Нет ONNX';
+        hwNotice.classList.add('warn');
+        hwNotice.textContent = 'Не удалось загрузить onnxruntime-web с jsDelivr. Проверьте интернет-соединение.';
+        appendLog('[ERROR] window.ort не загружен.', true);
+        updateButtons();
+        return;
+      }
+
+      window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+      window.ort.env.wasm.numThreads = 1;
+      window.ort.env.wasm.proxy = false;
+
+      state.ortReady = true;
+      statStatus.textContent = 'Готов';
+      hwNotice.textContent =
+        'Реальная диффузия CIFAR-10 (~75 МБ ONNX). Загрузите любое фото для Img2Img (SDEdit) — нейросеть зашумит его и перерисует своими весами — либо генерируйте с нуля и крутите пресеты качества.';
+      appendLog(`[READY] ONNX Runtime Web v1.20.1 готов. WebGPU=${hasWebGPU}, numThreads=1.`, true);
+      updateButtons();
+    }
+
+    // --- Event Listeners ---
+    primaryBtn.addEventListener('click', generate);
+
+    stopBtn.addEventListener('click', () => {
+      if (!state.busy) return;
+      haptic(14);
+      state.stopRequested = true;
+      appendLog('[STOP] Остановка после текущего шага...');
     });
 
     downloadBtn.addEventListener('click', () => {
-      if (!state.currentUrl) return;
       haptic(12);
       const a = document.createElement('a');
-      a.href = state.currentUrl;
-      a.download = `sd-turbo-${state.seed}.png`;
+      const isJpg = state.jpegCrunch > 0;
+      a.href = isJpg
+        ? outputCanvas.toDataURL('image/jpeg', Math.max(0.08, 0.85 - (state.jpegCrunch / 100) * 0.75))
+        : outputCanvas.toDataURL('image/png');
+      a.download = `cifar10-slop-${state.seed}.${isJpg ? 'jpg' : 'png'}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast('PNG сохранен');
+      showToast(isJpg ? 'JPG сохранен' : 'PNG сохранен');
     });
 
-    unloadBtn.addEventListener('click', async () => {
-      if (!state.client || !state.loadedModel || state.busy) return;
+    pickRefBtn.addEventListener('click', () => {
+      haptic(8);
+      refFileInput.click();
+    });
+
+    refFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) loadReferencePhoto(file);
+      refFileInput.value = '';
+    });
+
+    clearRefBtn.addEventListener('click', () => {
       haptic(10);
-      await state.client.unload();
-      state.loadedModel = null;
-      statStatus.textContent = 'Выгружена из ОЗУ';
-      appendLog('[RAM] Модель выгружена из оперативной памяти.');
+      state.refTensor = null;
+      refThumb.src = '';
+      refThumb.classList.remove('visible');
+      refPlaceholderIcon.style.display = 'block';
+      refStatus.textContent = 'Без фото: генерация с чистого шума';
+      appendLog('[IMG2IMG] Референс удален.');
+      updateButtons();
+    });
+
+    hintInput.addEventListener('input', autoResizeHint);
+
+    unloadBtn.addEventListener('click', async () => {
+      if (state.busy || !state.session) return;
+      haptic(10);
+      try { await state.session.release(); } catch (_) {}
+      state.session = null;
+      statStatus.textContent = 'Выгружена';
+      appendLog('[RAM] U-Net выгружена из ОЗУ.');
       showToast('ОЗУ освобождено');
-      updatePrimaryButton();
+      updateButtons();
     });
 
     purgeBtn.addEventListener('click', async () => {
-      if (!state.client || state.busy) return;
+      if (state.busy) return;
       haptic(14);
-      try {
-        await state.client.purgeAll();
-        state.loadedModel = null;
-        statStatus.textContent = 'Кэш очищен';
-        appendLog('[CACHE] Локальный кэш моделей полностью очищен.');
-        showToast('Кэш очищен');
-      } catch (err) {
-        appendLog(`[ERROR] Очистка кэша: ${err && err.message ? err.message : String(err)}`);
+      if (state.session) {
+        try { await state.session.release(); } catch (_) {}
+        state.session = null;
       }
-      updatePrimaryButton();
+      try {
+        if ('caches' in window) await caches.delete(CACHE_NAME);
+        appendLog('[CACHE] Кэш весов очищен.');
+        showToast('Кэш очищен');
+      } catch (e) {
+        appendLog(`[ERROR] ${e.message || e}`);
+      }
+      updateButtons();
     });
 
     randSeedBtn.addEventListener('click', () => {
@@ -1223,29 +1782,55 @@
       seedInput.value = state.seed;
     });
 
-    document.getElementById('presetChips').addEventListener('click', (e) => {
-      const chip = e.target.closest('.chip');
-      if (!chip) return;
-      haptic(8);
-      promptInput.value = chip.getAttribute('data-prompt') || '';
-      autoResizeTextarea();
+    document.getElementById('qualitySelector').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || state.busy) return;
+      haptic(10);
+      const preset = btn.getAttribute('data-preset');
+      document.querySelectorAll('#qualitySelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      applyQualityPreset(preset);
     });
 
-    document.getElementById('backendSelector').addEventListener('click', (e) => {
+    document.getElementById('gridSelector').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || state.busy) return;
+      haptic(10);
+      state.gridSize = parseInt(btn.getAttribute('data-grid'), 10);
+      document.querySelectorAll('#gridSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+
+    document.getElementById('backendSelector').addEventListener('click', async (e) => {
       const btn = e.target.closest('.seg-btn');
       if (!btn || state.busy) return;
       haptic(10);
       state.backendMode = btn.getAttribute('data-backend');
       document.querySelectorAll('#backendSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      if (state.session) {
+        try { await state.session.release(); } catch (_) {}
+        state.session = null;
+        appendLog('[ORT] Бэкенд изменен — сессия пересоберется при следующем запуске.');
+        updateButtons();
+      }
     });
 
-    document.getElementById('modelSelector').addEventListener('click', (e) => {
-      const btn = e.target.closest('.seg-btn');
-      if (!btn || state.busy) return;
-      haptic(10);
-      state.selectedModel = btn.getAttribute('data-model');
-      document.querySelectorAll('#modelSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      updatePrimaryButton();
+    strengthSlider.addEventListener('input', () => {
+      state.strength = parseInt(strengthSlider.value, 10) / 100;
+      strengthVal.textContent = Math.round(state.strength * 100) + '%';
+    });
+
+    stepsSlider.addEventListener('input', () => {
+      state.steps = parseInt(stepsSlider.value, 10);
+      stepsVal.textContent = String(state.steps);
+    });
+
+    etaSlider.addEventListener('input', () => {
+      state.eta = parseInt(etaSlider.value, 10) / 100;
+      etaVal.textContent = state.eta.toFixed(2);
+    });
+
+    jpegSlider.addEventListener('input', () => {
+      state.jpegCrunch = parseInt(jpegSlider.value, 10);
+      jpegVal.textContent = state.jpegCrunch + '%';
     });
 
     function bindSwitch(el, key) {
@@ -1256,10 +1841,10 @@
       });
     }
 
-    bindSwitch(autoUnloadSwitch, 'autoUnload');
+    bindSwitch(blurSwitch, 'blurUpscale');
     bindSwitch(autoSeedSwitch, 'autoSeed');
 
-    autoResizeTextarea();
+    autoResizeHint();
     initRuntime();
   </script>
 </body>
