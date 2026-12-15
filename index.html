@@ -1744,7 +1744,7 @@
         }
 
         const steps = guideTensor
-          ? Math.max(10, Math.round(state.steps * Math.max(0.45, tStart / 600)))
+          ? Math.max(2, Math.min(state.steps, tStart))
           : state.steps;
         const schedule = [];
         for (let i = 0; i < steps; i++) {
