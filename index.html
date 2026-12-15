@@ -103,7 +103,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Hero Stage */
+    /* Hero Single Stage */
     .stage {
       position: relative;
       width: 100%;
@@ -113,6 +113,10 @@
       overflow: hidden;
       display: grid;
       place-items: center;
+    }
+
+    .stage.hidden {
+      display: none;
     }
 
     #outputCanvas {
@@ -142,6 +146,98 @@
       color: var(--md-primary);
     }
 
+    /* MD3 Expressive Carousel (for 2x2 mode) */
+    .carousel-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+    }
+
+    .carousel-wrap.visible {
+      display: flex;
+    }
+
+    .md3-carousel {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      height: 310px;
+      align-items: stretch;
+      touch-action: pan-y;
+      user-select: none;
+    }
+
+    .md3-carousel-item {
+      position: relative;
+      flex: 0.28 1 0%;
+      min-width: 44px;
+      border: none;
+      padding: 0;
+      border-radius: 26px;
+      overflow: hidden;
+      background: var(--md-surface-container-low);
+      cursor: pointer;
+      transition: flex-grow 0.48s var(--spring), border-radius 0.35s var(--decel), opacity 0.25s ease;
+    }
+
+    .md3-carousel-item.active {
+      flex-grow: 3.1;
+      border-radius: 28px;
+    }
+
+    .md3-carousel-item.neighbor {
+      flex-grow: 0.72;
+      border-radius: 24px;
+    }
+
+    .md3-carousel-item canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .md3-carousel-item .slot-empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--md-on-surface-variant);
+      opacity: 0.4;
+      font-size: 0.8rem;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .md3-carousel-item.filled .slot-empty {
+      display: none;
+    }
+
+    .carousel-dots {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      height: 12px;
+    }
+
+    .carousel-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      border: none;
+      padding: 0;
+      background: var(--md-surface-container-highest);
+      cursor: pointer;
+      transition: width 0.35s var(--spring), background-color 0.2s ease;
+    }
+
+    .carousel-dot.active {
+      width: 24px;
+      background: var(--md-primary);
+    }
+
     .progress-bar-wrap {
       position: absolute;
       left: 0;
@@ -151,6 +247,8 @@
       background: rgba(255, 138, 107, 0.16);
       opacity: 0;
       transition: opacity 0.2s ease;
+      pointer-events: none;
+      z-index: 4;
     }
 
     .progress-bar-wrap.active {
@@ -158,6 +256,27 @@
     }
 
     .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--md-primary);
+      transition: width 0.15s linear;
+    }
+
+    .carousel-progress {
+      position: relative;
+      height: 4px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 138, 107, 0.16);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .carousel-progress.active {
+      opacity: 1;
+    }
+
+    .carousel-progress-fill {
       height: 100%;
       width: 0%;
       background: var(--md-primary);
@@ -195,8 +314,13 @@
       align-items: center;
     }
 
-    .photo-btn {
+    .photo-wrap {
       position: relative;
+      width: 50px;
+      height: 50px;
+    }
+
+    .photo-btn {
       width: 50px;
       height: 50px;
       border: none;
@@ -208,7 +332,7 @@
       display: grid;
       place-items: center;
       overflow: hidden;
-      transition: transform 0.25s var(--spring), background-color 0.2s ease;
+      transition: transform 0.25s var(--spring);
     }
 
     .photo-btn:active {
@@ -244,12 +368,6 @@
       place-items: center;
       padding: 0;
       cursor: pointer;
-    }
-
-    .photo-wrap {
-      position: relative;
-      width: 50px;
-      height: 50px;
     }
 
     .photo-wrap.has-photo .photo-clear {
@@ -657,8 +775,8 @@
       <span class="top-status" id="topStatus">Готов</span>
     </header>
 
-    <!-- Preview Stage -->
-    <section class="stage">
+    <!-- Single Photo Stage -->
+    <section class="stage" id="singleStage">
       <canvas id="outputCanvas" width="384" height="384"></canvas>
       <div class="stage-empty" id="stageEmpty">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -670,6 +788,37 @@
       </div>
       <div class="progress-bar-wrap" id="progressWrap">
         <div class="progress-bar-fill" id="progressBar"></div>
+      </div>
+    </section>
+
+    <!-- MD3 Expressive Carousel (for 2x2 mode) -->
+    <section class="carousel-wrap" id="carouselWrap">
+      <div class="md3-carousel" id="md3Carousel">
+        <button type="button" class="md3-carousel-item active" data-slot="0" aria-label="Кадр 1">
+          <canvas width="384" height="384"></canvas>
+          <span class="slot-empty">1</span>
+        </button>
+        <button type="button" class="md3-carousel-item neighbor" data-slot="1" aria-label="Кадр 2">
+          <canvas width="384" height="384"></canvas>
+          <span class="slot-empty">2</span>
+        </button>
+        <button type="button" class="md3-carousel-item" data-slot="2" aria-label="Кадр 3">
+          <canvas width="384" height="384"></canvas>
+          <span class="slot-empty">3</span>
+        </button>
+        <button type="button" class="md3-carousel-item" data-slot="3" aria-label="Кадр 4">
+          <canvas width="384" height="384"></canvas>
+          <span class="slot-empty">4</span>
+        </button>
+      </div>
+      <div class="carousel-progress" id="carouselProgress">
+        <div class="carousel-progress-fill" id="carouselProgressBar"></div>
+      </div>
+      <div class="carousel-dots" id="carouselDots">
+        <button type="button" class="carousel-dot active" data-slot="0" aria-label="1"></button>
+        <button type="button" class="carousel-dot" data-slot="1" aria-label="2"></button>
+        <button type="button" class="carousel-dot" data-slot="2" aria-label="3"></button>
+        <button type="button" class="carousel-dot" data-slot="3" aria-label="4"></button>
       </div>
     </section>
 
@@ -693,7 +842,7 @@
           </div>
           <div class="md-field">
             <input type="text" id="hintInput" placeholder=" " />
-            <label for="hintInput">Подсказка (цвет / сид)</label>
+            <label for="hintInput">Подсказка (объект, цвет)</label>
           </div>
         </div>
       </div>
@@ -701,7 +850,7 @@
       <div class="seg-card">
         <div class="action-row">
           <button type="button" class="btn btn-primary" id="primaryBtn">
-            <svg id="playIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="5 3 19 12 5 21 5 3"/>
             </svg>
             <span id="primaryBtnLabel">Создать</span>
@@ -725,7 +874,7 @@
       </div>
     </section>
 
-    <!-- History Strip (appears automatically after first generation) -->
+    <!-- History Strip -->
     <div class="history-strip" id="historyStrip"></div>
 
     <!-- Collapsible Settings -->
@@ -738,10 +887,20 @@
           <button type="button" class="seg-btn" data-preset="sharp">Четко</button>
         </div>
 
-        <div class="row-label" style="margin-top: 14px;">Сетка</div>
+        <div class="row-label" style="margin-top: 14px;">Формат</div>
         <div class="seg-buttons cols-2" id="gridSelector">
           <button type="button" class="seg-btn active" data-grid="1">1 фото</button>
-          <button type="button" class="seg-btn" data-grid="2">2 x 2</button>
+          <button type="button" class="seg-btn" data-grid="2">Карусель 2x2</button>
+        </div>
+
+        <div class="switch-row" style="margin-top: 12px;">
+          <span>Параллельная генерация (2x2)</span>
+          <button type="button" class="md-switch" id="parallelSwitch" role="switch" aria-checked="true" aria-label="Параллельная генерация">
+            <span class="md-switch-thumb">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </span>
+          </button>
         </div>
       </div>
 
@@ -749,10 +908,10 @@
         <div class="slider-list">
           <div>
             <div class="slider-head">
-              <label for="strengthSlider">Сила фото (Img2Img)</label>
+              <label for="strengthSlider">Влияние фото (Img2Img)</label>
               <span class="slider-val" id="strengthVal">65%</span>
             </div>
-            <input type="range" id="strengthSlider" min="30" max="95" step="5" value="65" />
+            <input type="range" id="strengthSlider" min="20" max="90" step="5" value="65" />
           </div>
 
           <div>
@@ -847,8 +1006,11 @@
       ortReady: false,
       session: null,
       modelFileName: null,
+      supportsBatch4: null, // null = untested, true/false after first try
       backendMode: 'auto',
-      gridSize: 1,
+      gridSize: 1, // 1 = single, 2 = MD3 carousel (4 photos)
+      parallelGen: true,
+      activeCarouselIdx: 0,
       steps: 30,
       eta: 0.5,
       jpegCrunch: 0,
@@ -859,15 +1021,27 @@
       seed: 1337,
       busy: false,
       stopRequested: false,
+      hasOutput: false,
       history: [],
       activeHistId: null
     };
 
+    const singleStage = document.getElementById('singleStage');
     const outputCanvas = document.getElementById('outputCanvas');
     const outCtx = outputCanvas.getContext('2d');
     const stageEmpty = document.getElementById('stageEmpty');
     const progressWrap = document.getElementById('progressWrap');
     const progressBar = document.getElementById('progressBar');
+
+    const carouselWrap = document.getElementById('carouselWrap');
+    const md3Carousel = document.getElementById('md3Carousel');
+    const carouselItems = Array.from(md3Carousel.querySelectorAll('.md3-carousel-item'));
+    const carouselCanvases = carouselItems.map((el) => el.querySelector('canvas'));
+    const carouselCtxs = carouselCanvases.map((c) => c.getContext('2d'));
+    const carouselDots = Array.from(document.querySelectorAll('#carouselDots .carousel-dot'));
+    const carouselProgress = document.getElementById('carouselProgress');
+    const carouselProgressBar = document.getElementById('carouselProgressBar');
+
     const topStatus = document.getElementById('topStatus');
     const primaryBtn = document.getElementById('primaryBtn');
     const primaryBtnLabel = document.getElementById('primaryBtnLabel');
@@ -890,6 +1064,7 @@
     const stepsVal = document.getElementById('stepsVal');
     const etaVal = document.getElementById('etaVal');
     const jpegVal = document.getElementById('jpegVal');
+    const parallelSwitch = document.getElementById('parallelSwitch');
     const blurSwitch = document.getElementById('blurSwitch');
     const autoSeedSwitch = document.getElementById('autoSeedSwitch');
     const seedInput = document.getElementById('seedInput');
@@ -928,6 +1103,36 @@
       logBox.scrollTop = logBox.scrollHeight;
     }
 
+    function setProgress(pct, active) {
+      if (state.gridSize === 2) {
+        carouselProgress.classList.toggle('active', active);
+        carouselProgressBar.style.width = pct + '%';
+        progressWrap.classList.remove('active');
+      } else {
+        progressWrap.classList.toggle('active', active);
+        progressBar.style.width = pct + '%';
+        carouselProgress.classList.remove('active');
+      }
+    }
+
+    function setCarouselActive(idx) {
+      const clamped = Math.max(0, Math.min(3, idx));
+      state.activeCarouselIdx = clamped;
+      carouselItems.forEach((el, i) => {
+        el.classList.toggle('active', i === clamped);
+        el.classList.toggle('neighbor', Math.abs(i - clamped) === 1);
+      });
+      carouselDots.forEach((dot, i) => {
+        dot.classList.toggle('active', i === clamped);
+      });
+    }
+
+    function syncStageMode() {
+      const isCarousel = state.gridSize === 2;
+      singleStage.classList.toggle('hidden', isCarousel);
+      carouselWrap.classList.toggle('visible', isCarousel);
+    }
+
     function updateButtons() {
       primaryBtn.disabled = !state.ortReady;
       primaryBtn.className = state.busy ? 'btn btn-tonal' : 'btn btn-primary';
@@ -936,7 +1141,40 @@
         : (state.refTensor ? 'Перерисовать' : 'Создать');
       unloadBtn.disabled = state.busy || !state.session;
       purgeBtn.disabled = state.busy;
+      downloadBtn.disabled = !state.hasOutput;
     }
+
+    // --- Touch swipe support for MD3 Carousel ---
+    let touchStartX = null;
+    md3Carousel.addEventListener('pointerdown', (e) => {
+      touchStartX = e.clientX;
+    });
+    md3Carousel.addEventListener('pointerup', (e) => {
+      if (touchStartX === null) return;
+      const dx = e.clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 36) {
+        haptic(8);
+        setCarouselActive(state.activeCarouselIdx + (dx < 0 ? 1 : -1));
+      }
+    });
+
+    carouselItems.forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = parseInt(el.getAttribute('data-slot'), 10);
+        if (idx !== state.activeCarouselIdx) {
+          haptic(8);
+          setCarouselActive(idx);
+        }
+      });
+    });
+
+    carouselDots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        haptic(8);
+        setCarouselActive(parseInt(dot.getAttribute('data-slot'), 10));
+      });
+    });
 
     // --- RNG & Hash ---
     function hashString(str) {
@@ -968,35 +1206,191 @@
       }
     }
 
-    function buildTextPaletteTensor(text) {
-      const lower = (text || '').toLowerCase().trim();
-      if (!lower) return null;
-      const rules = [
-        { k: ['ноч', 'темн', 'космос', 'night', 'dark', 'space'], top: [0.06, 0.08, 0.18], bot: [0.10, 0.11, 0.16] },
-        { k: ['лес', 'дерев', 'трав', 'лягуш', 'зелен', 'forest', 'green', 'frog'], top: [0.42, 0.62, 0.72], bot: [0.14, 0.44, 0.16] },
-        { k: ['мор', 'океан', 'вод', 'корабл', 'син', 'sea', 'ocean', 'blue', 'ship'], top: [0.46, 0.70, 0.90], bot: [0.10, 0.34, 0.68] },
-        { k: ['закат', 'огон', 'красн', 'рыж', 'sunset', 'fire', 'red', 'orange'], top: [0.92, 0.38, 0.22], bot: [0.48, 0.22, 0.18] },
-        { k: ['снег', 'зим', 'бел', 'snow', 'winter', 'white'], top: [0.74, 0.84, 0.94], bot: [0.88, 0.92, 0.96] },
-        { k: ['неб', 'самолет', 'птиц', 'sky', 'plane', 'bird'], top: [0.24, 0.56, 0.92], bot: [0.64, 0.80, 0.94] }
-      ];
-      const chosen = rules.find((r) => r.k.some((w) => lower.includes(w)));
-      if (!chosen) return null;
+    const priorCanvas = document.createElement('canvas');
+    priorCanvas.width = 32;
+    priorCanvas.height = 32;
+    const priorCtx = priorCanvas.getContext('2d', { willReadFrequently: true });
 
+    function canvasToChwTensor(ctx2d) {
+      const px = ctx2d.getImageData(0, 0, 32, 32).data;
       const out = new Float32Array(3 * 32 * 32);
       const area = 32 * 32;
-      for (let y = 0; y < 32; y++) {
-        const ty = y / 31;
-        const r = chosen.top[0] * (1 - ty) + chosen.bot[0] * ty;
-        const g = chosen.top[1] * (1 - ty) + chosen.bot[1] * ty;
-        const b = chosen.top[2] * (1 - ty) + chosen.bot[2] * ty;
-        for (let x = 0; x < 32; x++) {
-          const i = y * 32 + x;
-          out[i] = r * 2 - 1;
-          out[i + area] = g * 2 - 1;
-          out[i + area * 2] = b * 2 - 1;
-        }
+      for (let i = 0; i < area; i++) {
+        const p = i * 4;
+        out[i] = (px[p] / 255) * 2 - 1;
+        out[i + area] = (px[p + 1] / 255) * 2 - 1;
+        out[i + area * 2] = (px[p + 2] / 255) * 2 - 1;
       }
       return out;
+    }
+
+    function parseHintColor(lower) {
+      const colors = [
+        { name: 'красный', k: ['красн', 'ал', 'бордов', 'red', 'crimson'], rgb: [215, 48, 42] },
+        { name: 'синий', k: ['син', 'голуб', 'лазур', 'blue', 'cyan'], rgb: [42, 118, 224] },
+        { name: 'зеленый', k: ['зелен', 'салат', 'изумруд', 'green', 'emerald'], rgb: [48, 168, 72] },
+        { name: 'желтый', k: ['желт', 'золот', 'лимон', 'yellow', 'gold'], rgb: [236, 198, 44] },
+        { name: 'оранжевый', k: ['оранж', 'рыж', 'янтар', 'orange'], rgb: [235, 118, 36] },
+        { name: 'фиолетовый', k: ['фиолет', 'сирен', 'пурпур', 'лилов', 'purple', 'violet'], rgb: [148, 66, 212] },
+        { name: 'розовый', k: ['розов', 'малин', 'фукси', 'pink', 'magenta'], rgb: [232, 92, 158] },
+        { name: 'черный', k: ['черн', 'темн', 'мрачн', 'black', 'dark'], rgb: [26, 28, 36] },
+        { name: 'белый', k: ['бел', 'светл', 'серебр', 'white', 'bright'], rgb: [238, 240, 244] },
+        { name: 'серый', k: ['сер', 'стальн', 'gray', 'grey'], rgb: [132, 138, 146] },
+        { name: 'коричневый', k: ['коричн', 'шокол', 'беж', 'brown'], rgb: [142, 92, 54] }
+      ];
+      return colors.find((c) => c.k.some((w) => lower.includes(w))) || null;
+    }
+
+    function buildTextPrior(text) {
+      const lower = (text || '').toLowerCase().trim();
+      if (!lower) return null;
+
+      const colorObj = parseHintColor(lower);
+      const subjects = [
+        { id: 'car', name: 'машина', k: ['машин', 'авто', 'тачк', 'car', 'sedan'] },
+        { id: 'truck', name: 'грузовик', k: ['грузовик', 'фур', 'автобус', 'truck', 'bus'] },
+        { id: 'plane', name: 'самолет', k: ['самолет', 'истребител', 'plane', 'jet', 'airplane'] },
+        { id: 'ship', name: 'корабль', k: ['корабл', 'лодк', 'яхт', 'парус', 'ship', 'boat'] },
+        { id: 'cat', name: 'кот', k: ['кот', 'кошк', 'котик', 'cat', 'kitty'] },
+        { id: 'dog', name: 'собака', k: ['собак', 'пес', 'пёс', 'щенок', 'dog', 'puppy'] },
+        { id: 'bird', name: 'птица', k: ['птиц', 'попуга', 'орел', 'ворон', 'bird'] },
+        { id: 'frog', name: 'лягушка', k: ['лягуш', 'жаб', 'frog'] },
+        { id: 'horse', name: 'лошадь', k: ['лошад', 'кон', 'пони', 'horse'] },
+        { id: 'deer', name: 'олень', k: ['олен', 'лос', 'deer'] },
+        { id: 'night', name: 'ночь', k: ['ноч', 'космос', 'лун', 'звезд', 'night', 'space'] },
+        { id: 'sunset', name: 'закат', k: ['закат', 'рассвет', 'огон', 'плам', 'sunset', 'fire'] },
+        { id: 'sea', name: 'море', k: ['мор', 'океан', 'вод', 'пляж', 'sea', 'ocean', 'water'] },
+        { id: 'forest', name: 'лес', k: ['лес', 'дерев', 'трав', 'природ', 'forest', 'tree'] },
+        { id: 'snow', name: 'снег', k: ['снег', 'зим', 'лед', 'лёд', 'snow', 'winter'] },
+        { id: 'sky', name: 'небо', k: ['неб', 'облак', 'sky', 'cloud'] },
+        { id: 'city', name: 'город', k: ['город', 'дом', 'здан', 'улиц', 'city', 'building'] }
+      ];
+      const subj = subjects.find((s) => s.k.some((w) => lower.includes(w))) || null;
+      if (!subj && !colorObj) return null;
+
+      const c = priorCtx;
+      const rgbStr = (arr, a = 1) => `rgba(${arr[0]},${arr[1]},${arr[2]},${a})`;
+      const tint = colorObj ? colorObj.rgb : null;
+
+      const fillGrad = (top, bot) => {
+        const g = c.createLinearGradient(0, 0, 0, 32);
+        g.addColorStop(0, top);
+        g.addColorStop(1, bot);
+        c.fillStyle = g;
+        c.fillRect(0, 0, 32, 32);
+      };
+
+      if (!subj && tint) {
+        const hi = tint.map((v) => Math.min(255, Math.round(v * 1.18 + 24)));
+        const lo = tint.map((v) => Math.max(0, Math.round(v * 0.58)));
+        fillGrad(rgbStr(hi), rgbStr(lo));
+        const rad = c.createRadialGradient(16, 15, 2, 16, 16, 16);
+        rad.addColorStop(0, rgbStr(tint, 0.9));
+        rad.addColorStop(1, rgbStr(lo, 0.2));
+        c.fillStyle = rad;
+        c.fillRect(0, 0, 32, 32);
+        return { tensor: canvasToChwTensor(c), targetSignal: 0.45, label: colorObj.name, colorRgb: tint };
+      }
+
+      const id = subj.id;
+      if (id === 'car' || id === 'truck') {
+        fillGrad('#88b4dc', '#cfd8dc');
+        c.fillStyle = '#4c5057';
+        c.fillRect(0, 21, 32, 11);
+        c.fillStyle = tint ? rgbStr(tint) : (id === 'truck' ? '#d8d4cc' : '#cf3a32');
+        if (id === 'truck') {
+          c.fillRect(4, 9, 17, 13);
+          c.fillRect(21, 13, 7, 9);
+          c.fillStyle = '#2c3e50';
+          c.fillRect(23, 14, 4, 4);
+        } else {
+          c.fillRect(4, 15, 24, 7);
+          c.fillRect(8, 10, 15, 6);
+          c.fillStyle = '#9ec5e6';
+          c.fillRect(10, 11, 11, 4);
+        }
+        c.fillStyle = '#181a1f';
+        c.beginPath(); c.arc(9, 23, 3, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(23, 23, 3, 0, Math.PI * 2); c.fill();
+      } else if (id === 'plane') {
+        fillGrad('#2b74c9', '#9bc6f2');
+        c.fillStyle = tint ? rgbStr(tint) : '#e8edf2';
+        c.fillRect(5, 14, 22, 4);
+        c.fillRect(13, 6, 5, 20);
+        c.fillRect(5, 10, 4, 5);
+      } else if (id === 'ship') {
+        fillGrad('#7ab4e8', '#b8d7f2');
+        c.fillStyle = '#194f8a';
+        c.fillRect(0, 19, 32, 13);
+        c.fillStyle = tint ? rgbStr(tint) : '#eef2f5';
+        c.beginPath();
+        c.moveTo(5, 18); c.lineTo(27, 18); c.lineTo(24, 23); c.lineTo(8, 23);
+        c.closePath(); c.fill();
+        c.fillRect(11, 11, 9, 7);
+      } else if (id === 'cat' || id === 'dog') {
+        fillGrad('#8c7a6b', '#52453b');
+        c.fillStyle = tint ? rgbStr(tint) : (id === 'cat' ? '#d49a62' : '#b88652');
+        c.beginPath(); c.arc(16, 19, 9, 0, Math.PI * 2); c.fill();
+        if (id === 'cat') {
+          c.beginPath(); c.moveTo(8, 15); c.lineTo(10, 6); c.lineTo(14, 12); c.fill();
+          c.beginPath(); c.moveTo(24, 15); c.lineTo(22, 6); c.lineTo(18, 12); c.fill();
+        } else {
+          c.fillRect(6, 12, 4, 10);
+          c.fillRect(22, 12, 4, 10);
+        }
+        c.fillStyle = '#201a16';
+        c.fillRect(12, 16, 2, 2);
+        c.fillRect(18, 16, 2, 2);
+      } else if (id === 'bird') {
+        fillGrad('#6ea8dc', '#92b97e');
+        c.fillStyle = tint ? rgbStr(tint) : '#d45a3a';
+        c.beginPath(); c.ellipse(16, 17, 7, 5, -0.2, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(21, 12, 3.5, 0, Math.PI * 2); c.fill();
+      } else if (id === 'frog') {
+        fillGrad('#4f7c3c', '#2c4a22');
+        c.fillStyle = tint ? rgbStr(tint) : '#6db843';
+        c.beginPath(); c.ellipse(16, 18, 9, 7, 0, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(12, 12, 3, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(20, 12, 3, 0, Math.PI * 2); c.fill();
+      } else if (id === 'horse' || id === 'deer') {
+        fillGrad('#7ab2e0', '#4f7f38');
+        c.fillStyle = '#4a7a32';
+        c.fillRect(0, 21, 32, 11);
+        c.fillStyle = tint ? rgbStr(tint) : (id === 'horse' ? '#7a4b2a' : '#a87648');
+        c.fillRect(8, 14, 15, 7);
+        c.fillRect(20, 8, 5, 9);
+        c.fillRect(9, 21, 2, 7);
+        c.fillRect(20, 21, 2, 7);
+      } else if (id === 'night') {
+        fillGrad('#090d24', '#1b2038');
+        c.fillStyle = '#f2eab8';
+        c.beginPath(); c.arc(23, 8, 3.5, 0, Math.PI * 2); c.fill();
+      } else if (id === 'sunset') {
+        fillGrad('#e84a27', '#4a1b2c');
+        c.fillStyle = '#ffd166';
+        c.beginPath(); c.arc(16, 19, 6, 0, Math.PI * 2); c.fill();
+      } else if (id === 'sea') {
+        fillGrad('#6fb4e8', '#b8dcf5');
+        c.fillStyle = '#125496';
+        c.fillRect(0, 16, 32, 16);
+      } else if (id === 'forest') {
+        fillGrad('#76b3d6', '#336b2c');
+        c.fillStyle = '#1f5220';
+        c.fillRect(0, 14, 32, 18);
+      } else if (id === 'snow') {
+        fillGrad('#b8d0e8', '#eff4fa');
+      } else if (id === 'city') {
+        fillGrad('#547aa8', '#9eb4cc');
+        c.fillStyle = tint ? rgbStr(tint) : '#383e4a';
+        c.fillRect(2, 12, 7, 20);
+        c.fillRect(11, 7, 9, 25);
+        c.fillRect(22, 14, 8, 18);
+      } else {
+        fillGrad('#2d7ce0', '#a9d0f5');
+      }
+
+      const label = colorObj ? `${colorObj.name} ${subj.name}` : subj.name;
+      return { tensor: canvasToChwTensor(c), targetSignal: 0.48, label, colorRgb: tint };
     }
 
     // --- Linear DDPM Beta Schedule ---
@@ -1011,31 +1405,43 @@
       }
     }
 
+    function findTimestepForSignal(targetSqrtAlphaBar) {
+      const clamped = Math.max(0.15, Math.min(0.95, targetSqrtAlphaBar));
+      let bestT = 0;
+      let bestDiff = 999;
+      for (let t = 10; t < T_MAX; t++) {
+        const diff = Math.abs(Math.sqrt(alphaBars[t]) - clamped);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestT = t;
+        }
+      }
+      return bestT;
+    }
+
     // --- Reference Photo Loader ---
+    const refCanvas = document.createElement('canvas');
+    refCanvas.width = 32;
+    refCanvas.height = 32;
+    const refCtx = refCanvas.getContext('2d', { willReadFrequently: true });
+
     function loadReferencePhoto(file) {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const side = Math.min(img.width, img.height);
-          const sx = (img.width - side) * 0.5;
-          const sy = (img.height - side) * 0.5;
-          tileCtx.clearRect(0, 0, 32, 32);
-          tileCtx.imageSmoothingEnabled = true;
-          tileCtx.imageSmoothingQuality = 'high';
-          tileCtx.drawImage(img, sx, sy, side, side, 0, 0, 32, 32);
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const side = Math.min(w, h);
+          const sx = (w - side) * 0.5;
+          const sy = (h - side) * 0.5;
+          refCtx.clearRect(0, 0, 32, 32);
+          refCtx.imageSmoothingEnabled = true;
+          refCtx.imageSmoothingQuality = 'high';
+          refCtx.drawImage(img, sx, sy, side, side, 0, 0, 32, 32);
 
-          const px = tileCtx.getImageData(0, 0, 32, 32).data;
-          const tensor = new Float32Array(3 * 32 * 32);
-          const area = 32 * 32;
-          for (let i = 0; i < area; i++) {
-            const p = i * 4;
-            tensor[i] = (px[p] / 255) * 2 - 1;
-            tensor[i + area] = (px[p + 1] / 255) * 2 - 1;
-            tensor[i + area * 2] = (px[p + 2] / 255) * 2 - 1;
-          }
-          state.refTensor = tensor;
+          state.refTensor = canvasToChwTensor(refCtx);
           refThumb.src = reader.result;
           pickRefBtn.classList.add('has-photo');
           photoWrap.classList.add('has-photo');
@@ -1094,7 +1500,7 @@
           const pct = Math.round((loaded / total) * 100);
           if (pct !== lastPct) {
             lastPct = pct;
-            progressBar.style.width = Math.max(4, pct) + '%';
+            setProgress(Math.max(4, pct), true);
             topStatus.textContent = `Загрузка ${pct}%`;
           }
         } else {
@@ -1137,29 +1543,42 @@
       }
       topStatus.textContent = 'Запуск...';
       state.session = await window.ort.InferenceSession.create(onnxBuf, opts);
+      state.supportsBatch4 = null;
       log(`ONNX готов (${eps[0]})`, true);
       updateButtons();
       return state.session;
     }
 
+    // --- Adaptive Single & Batched U-Net Inference ---
     let detectedTimeType = null;
-    async function runUnetStep(session, xData, tVal) {
+
+    function makeTimeTensor(kind, batchSize, tVal) {
+      if (kind === 'int64') {
+        const arr = new BigInt64Array(batchSize);
+        arr.fill(BigInt(tVal));
+        return new window.ort.Tensor('int64', arr, [batchSize]);
+      }
+      if (kind === 'int32') {
+        const arr = new Int32Array(batchSize);
+        arr.fill(tVal);
+        return new window.ort.Tensor('int32', arr, [batchSize]);
+      }
+      const arr = new Float32Array(batchSize);
+      arr.fill(tVal);
+      return new window.ort.Tensor('float32', arr, [batchSize]);
+    }
+
+    async function runUnet(session, xData, batchSize, tVal) {
       const names = session.inputNames;
       const xName = names.find((n) => n === 'x' || n.includes('sample') || n.includes('input') || n.includes('image')) || names[0];
       const tName = names.find((n) => n === 't' || n.includes('time') || n.includes('step')) || names[1];
-      const xTensor = new window.ort.Tensor('float32', xData, [1, 3, 32, 32]);
-
-      const makeTime = (kind) => {
-        if (kind === 'int64') return new window.ort.Tensor('int64', BigInt64Array.from([BigInt(tVal)]), [1]);
-        if (kind === 'int32') return new window.ort.Tensor('int32', Int32Array.from([tVal]), [1]);
-        return new window.ort.Tensor('float32', Float32Array.from([tVal]), [1]);
-      };
+      const xTensor = new window.ort.Tensor('float32', xData, [batchSize, 3, 32, 32]);
 
       const order = detectedTimeType ? [detectedTimeType] : ['int64', 'float32', 'int32'];
       let lastErr = null;
       for (const kind of order) {
         try {
-          const out = await session.run({ [xName]: xTensor, [tName]: makeTime(kind) });
+          const out = await session.run({ [xName]: xTensor, [tName]: makeTimeTensor(kind, batchSize, tVal) });
           detectedTimeType = kind;
           return out[session.outputNames[0]].data;
         } catch (err) {
@@ -1170,14 +1589,15 @@
       throw lastErr || new Error('Ошибка U-Net');
     }
 
-    function drawTile(chwData, cellIndex, gridSize) {
+    // --- Draw 32x32 CHW tensor onto target canvas ---
+    function drawChwToCanvas(chwData, offset, targetCtx, targetCanvas) {
       const imgData = tileCtx.createImageData(32, 32);
       const rgba = imgData.data;
       const area = 32 * 32;
       for (let i = 0; i < area; i++) {
-        const r = Math.max(0, Math.min(255, Math.round((chwData[i] * 0.5 + 0.5) * 255)));
-        const g = Math.max(0, Math.min(255, Math.round((chwData[i + area] * 0.5 + 0.5) * 255)));
-        const b = Math.max(0, Math.min(255, Math.round((chwData[i + area * 2] * 0.5 + 0.5) * 255)));
+        const r = Math.max(0, Math.min(255, Math.round((chwData[offset + i] * 0.5 + 0.5) * 255)));
+        const g = Math.max(0, Math.min(255, Math.round((chwData[offset + i + area] * 0.5 + 0.5) * 255)));
+        const b = Math.max(0, Math.min(255, Math.round((chwData[offset + i + area * 2] * 0.5 + 0.5) * 255)));
         const p = i * 4;
         rgba[p] = r;
         rgba[p + 1] = g;
@@ -1186,22 +1606,27 @@
       }
       tileCtx.putImageData(imgData, 0, 0);
 
-      const cellW = outputCanvas.width / gridSize;
-      const col = cellIndex % gridSize;
-      const row = Math.floor(cellIndex / gridSize);
+      targetCtx.save();
+      targetCtx.imageSmoothingEnabled = state.blurUpscale;
+      targetCtx.imageSmoothingQuality = state.blurUpscale ? 'high' : 'low';
+      targetCtx.drawImage(tileCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
+      targetCtx.restore();
+    }
 
-      outCtx.save();
-      outCtx.imageSmoothingEnabled = state.blurUpscale;
-      outCtx.imageSmoothingQuality = state.blurUpscale ? 'high' : 'low';
-      outCtx.drawImage(tileCanvas, col * cellW, row * cellW, cellW, cellW);
-      outCtx.restore();
-
-      outputCanvas.classList.add('visible');
-      stageEmpty.style.display = 'none';
+    function renderSlot(chwData, offset, slotIdx) {
+      if (state.gridSize === 2) {
+        drawChwToCanvas(chwData, offset, carouselCtxs[slotIdx], carouselCanvases[slotIdx]);
+        carouselItems[slotIdx].classList.add('filled');
+      } else {
+        drawChwToCanvas(chwData, offset, outCtx, outputCanvas);
+        outputCanvas.classList.add('visible');
+        stageEmpty.style.display = 'none';
+      }
+      state.hasOutput = true;
       downloadBtn.disabled = false;
     }
 
-    function applyJpegCrunch(levelPct) {
+    function applyJpegToCanvas(canvas, ctx, levelPct) {
       return new Promise((resolve) => {
         if (levelPct <= 0) { resolve(); return; }
         const ratio = levelPct / 100;
@@ -1211,10 +1636,10 @@
         function nextPass() {
           if (step >= passes) { resolve(); return; }
           step++;
-          const url = outputCanvas.toDataURL('image/jpeg', q);
+          const url = canvas.toDataURL('image/jpeg', q);
           const img = new Image();
           img.onload = () => {
-            outCtx.drawImage(img, 0, 0, outputCanvas.width, outputCanvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             nextPass();
           };
           img.onerror = () => resolve();
@@ -1226,6 +1651,34 @@
 
     function nextFrame() {
       return new Promise((r) => requestAnimationFrame(r));
+    }
+
+    // --- Denoising Math Helper (in-place update for slice of length 3072) ---
+    function ddimStepSlice(x, xOff, eps, epsOff, x0Pred, predOff, t, tPrev, eta, rng, zBuf) {
+      const len = 3 * 32 * 32;
+      const abT = alphaBars[t];
+      const sqrtAbT = Math.sqrt(abT);
+      const sqrtOneMinusAbT = Math.sqrt(1.0 - abT);
+      const abPrev = tPrev >= 0 ? alphaBars[tPrev] : 1.0;
+
+      for (let i = 0; i < len; i++) {
+        let pred = (x[xOff + i] - sqrtOneMinusAbT * eps[epsOff + i]) / sqrtAbT;
+        if (pred < -1) pred = -1;
+        else if (pred > 1) pred = 1;
+        x0Pred[predOff + i] = pred;
+      }
+
+      if (tPrev >= 0) {
+        const sigma = eta * Math.sqrt(((1.0 - abPrev) / (1.0 - abT)) * (1.0 - abT / abPrev));
+        const dirCoeff = Math.sqrt(Math.max(0, 1.0 - abPrev - sigma * sigma));
+        const sqrtAbPrev = Math.sqrt(abPrev);
+        if (sigma > 0) fillGaussian(zBuf, rng);
+        for (let i = 0; i < len; i++) {
+          x[xOff + i] = sqrtAbPrev * x0Pred[predOff + i] + dirCoeff * eps[epsOff + i] + (sigma > 0 ? sigma * zBuf[i] : 0);
+        }
+      } else {
+        for (let i = 0; i < len; i++) x[xOff + i] = x0Pred[predOff + i];
+      }
     }
 
     async function generate() {
@@ -1254,97 +1707,159 @@
       seedInput.value = state.seed;
 
       const t0 = performance.now();
-      progressWrap.classList.add('active');
-      progressBar.style.width = '4%';
+      setProgress(4, true);
 
       try {
         const session = await ensureSession();
-        const totalImages = state.gridSize * state.gridSize;
+        const count = state.gridSize === 2 ? 4 : 1;
         const eta = state.eta;
+        const CHW = 3 * 32 * 32;
 
-        const textPalette = !state.refTensor ? buildTextPaletteTensor(hintText) : null;
-        const guideTensor = state.refTensor || textPalette;
-        const effStrength = state.refTensor ? state.strength : (textPalette ? 0.86 : 1.0);
-        const tStart = guideTensor ? Math.max(50, Math.min(T_MAX - 1, Math.round(effStrength * (T_MAX - 1)))) : (T_MAX - 1);
+        const textPrior = buildTextPrior(hintText);
+        let guideTensor = null;
+        let tStart = T_MAX - 1;
+        let guideNote = '';
 
-        const steps = guideTensor ? Math.max(6, Math.round(state.steps * effStrength)) : state.steps;
+        if (state.refTensor) {
+          if (textPrior && textPrior.colorRgb) {
+            guideTensor = new Float32Array(state.refTensor);
+            const area = 32 * 32;
+            const tr = (textPrior.colorRgb[0] / 255) * 2 - 1;
+            const tg = (textPrior.colorRgb[1] / 255) * 2 - 1;
+            const tb = (textPrior.colorRgb[2] / 255) * 2 - 1;
+            for (let i = 0; i < area; i++) {
+              guideTensor[i] = guideTensor[i] * 0.72 + tr * 0.28;
+              guideTensor[i + area] = guideTensor[i + area] * 0.72 + tg * 0.28;
+              guideTensor[i + area * 2] = guideTensor[i + area * 2] * 0.72 + tb * 0.28;
+            }
+          } else {
+            guideTensor = state.refTensor;
+          }
+          tStart = findTimestepForSignal(state.strength);
+          guideNote = `Img2Img ${Math.round(state.strength * 100)}% (t=${tStart})`;
+        } else if (textPrior) {
+          guideTensor = textPrior.tensor;
+          tStart = findTimestepForSignal(textPrior.targetSignal);
+          guideNote = `Подсказка: ${textPrior.label} (t=${tStart})`;
+        }
+
+        const steps = guideTensor
+          ? Math.max(10, Math.round(state.steps * Math.max(0.45, tStart / 600)))
+          : state.steps;
         const schedule = [];
         for (let i = 0; i < steps; i++) {
           schedule.push(Math.round(((steps - 1 - i) / Math.max(1, steps - 1)) * tStart));
         }
+        if (guideNote) log(guideNote);
 
-        outCtx.fillStyle = '#140506';
-        outCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+        // Prepare initial noise latents for all slots
+        const rngs = [];
+        const xBatch = new Float32Array(count * CHW);
+        const x0Batch = new Float32Array(count * CHW);
+        const zBuf = new Float32Array(CHW);
 
-        const totalStepsAll = totalImages * steps;
-        let doneSteps = 0;
-
-        for (let imgIdx = 0; imgIdx < totalImages; imgIdx++) {
-          if (state.stopRequested) break;
-          const rng = mulberry32(state.seed + imgIdx * 7919);
-          const x = new Float32Array(3 * 32 * 32);
-          const z = new Float32Array(3 * 32 * 32);
-          const x0Pred = new Float32Array(3 * 32 * 32);
-          fillGaussian(x, rng);
-
+        for (let k = 0; k < count; k++) {
+          const rng = mulberry32(state.seed + k * 7919);
+          rngs.push(rng);
+          const slice = xBatch.subarray(k * CHW, (k + 1) * CHW);
+          fillGaussian(slice, rng);
           if (guideTensor) {
             const abStart = alphaBars[tStart];
             const sSig = Math.sqrt(abStart);
             const sNoi = Math.sqrt(1.0 - abStart);
-            for (let i = 0; i < x.length; i++) {
-              x[i] = sSig * guideTensor[i] + sNoi * x[i];
+            for (let i = 0; i < CHW; i++) {
+              slice[i] = sSig * guideTensor[i] + sNoi * slice[i];
             }
           }
+        }
+
+        if (count === 4 && state.parallelGen) {
+          // Parallel mode: try true batched ONNX [4, 3, 32, 32] first, fallback to interleaved step-parallel
+          let useTrueBatch = state.supportsBatch4 !== false;
 
           for (let s = 0; s < steps; s++) {
             if (state.stopRequested) break;
             const t = schedule[s];
             const tPrev = s + 1 < steps ? schedule[s + 1] : -1;
-            const eps = await runUnetStep(session, x, t);
 
-            const abT = alphaBars[t];
-            const sqrtAbT = Math.sqrt(abT);
-            const sqrtOneMinusAbT = Math.sqrt(1.0 - abT);
-            const abPrev = tPrev >= 0 ? alphaBars[tPrev] : 1.0;
-
-            for (let i = 0; i < x.length; i++) {
-              let pred = (x[i] - sqrtOneMinusAbT * eps[i]) / sqrtAbT;
-              if (pred < -1) pred = -1;
-              else if (pred > 1) pred = 1;
-              x0Pred[i] = pred;
-            }
-
-            if (tPrev >= 0) {
-              const sigma = eta * Math.sqrt(((1.0 - abPrev) / (1.0 - abT)) * (1.0 - abT / abPrev));
-              const dirCoeff = Math.sqrt(Math.max(0, 1.0 - abPrev - sigma * sigma));
-              const sqrtAbPrev = Math.sqrt(abPrev);
-              if (sigma > 0) fillGaussian(z, rng);
-              for (let i = 0; i < x.length; i++) {
-                x[i] = sqrtAbPrev * x0Pred[i] + dirCoeff * eps[i] + (sigma > 0 ? sigma * z[i] : 0);
+            if (useTrueBatch) {
+              try {
+                const epsAll = await runUnet(session, xBatch, 4, t);
+                state.supportsBatch4 = true;
+                for (let k = 0; k < 4; k++) {
+                  ddimStepSlice(xBatch, k * CHW, epsAll, k * CHW, x0Batch, k * CHW, t, tPrev, eta, rngs[k], zBuf);
+                  renderSlot(x0Batch, k * CHW, k);
+                }
+              } catch (err) {
+                // Model exported with static batch=1 -> switch cleanly to interleaved step-parallel
+                useTrueBatch = false;
+                state.supportsBatch4 = false;
+                log('Батч=4 не поддерживается моделью -> пошаговый параллельный режим');
               }
-            } else {
-              x.set(x0Pred);
             }
 
-            doneSteps++;
+            if (!useTrueBatch) {
+              for (let k = 0; k < 4; k++) {
+                if (state.stopRequested) break;
+                const xSlice = xBatch.subarray(k * CHW, (k + 1) * CHW);
+                const eps = await runUnet(session, xSlice, 1, t);
+                ddimStepSlice(xBatch, k * CHW, eps, 0, x0Batch, k * CHW, t, tPrev, eta, rngs[k], zBuf);
+                renderSlot(x0Batch, k * CHW, k);
+              }
+            }
+
             topStatus.textContent = `${s + 1}/${steps}`;
-            progressBar.style.width = Math.round((doneSteps / totalStepsAll) * 95) + '%';
-            drawTile(x0Pred, imgIdx, state.gridSize);
+            setProgress(Math.round(((s + 1) / steps) * 95), true);
             await nextFrame();
+          }
+        } else {
+          // Sequential mode (1 photo, or 2x2 with parallel toggle OFF)
+          const totalStepsAll = count * steps;
+          let doneSteps = 0;
+
+          for (let k = 0; k < count; k++) {
+            if (state.stopRequested) break;
+            if (count === 4) setCarouselActive(k);
+            const xSlice = xBatch.subarray(k * CHW, (k + 1) * CHW);
+
+            for (let s = 0; s < steps; s++) {
+              if (state.stopRequested) break;
+              const t = schedule[s];
+              const tPrev = s + 1 < steps ? schedule[s + 1] : -1;
+              const eps = await runUnet(session, xSlice, 1, t);
+              ddimStepSlice(xBatch, k * CHW, eps, 0, x0Batch, k * CHW, t, tPrev, eta, rngs[k], zBuf);
+              renderSlot(x0Batch, k * CHW, k);
+
+              doneSteps++;
+              topStatus.textContent = count > 1 ? `${k + 1}/4 · ${s + 1}/${steps}` : `${s + 1}/${steps}`;
+              setProgress(Math.round((doneSteps / totalStepsAll) * 95), true);
+              await nextFrame();
+            }
           }
         }
 
         if (!state.stopRequested && state.jpegCrunch > 0) {
-          await applyJpegCrunch(state.jpegCrunch);
+          if (count === 4) {
+            for (let k = 0; k < 4; k++) {
+              await applyJpegToCanvas(carouselCanvases[k], carouselCtxs[k], state.jpegCrunch);
+            }
+          } else {
+            await applyJpegToCanvas(outputCanvas, outCtx, state.jpegCrunch);
+          }
         }
 
         const sec = ((performance.now() - t0) / 1000).toFixed(1);
         topStatus.textContent = state.stopRequested ? 'Остановлено' : `${sec} с`;
-        progressBar.style.width = '100%';
-        log(`Готово за ${sec}с (seed ${state.seed})`);
+        setProgress(100, true);
+        log(`Готово за ${sec}с (${count}x, ${state.supportsBatch4 ? 'batch4' : 'seq'})`);
 
         if (!state.stopRequested) {
-          saveToHistory(state.seed, outputCanvas.toDataURL('image/png'));
+          if (count === 4) {
+            const frames = carouselCanvases.map((c) => c.toDataURL('image/png'));
+            saveToHistory(state.seed, frames[0], frames);
+          } else {
+            saveToHistory(state.seed, outputCanvas.toDataURL('image/png'), null);
+          }
           haptic([12, 20, 14]);
         }
       } catch (err) {
@@ -1354,14 +1869,14 @@
         showToast(msg.slice(0, 60));
       } finally {
         state.busy = false;
-        setTimeout(() => progressWrap.classList.remove('active'), 280);
+        setTimeout(() => setProgress(0, false), 280);
         updateButtons();
       }
     }
 
-    function saveToHistory(seed, dataUrl) {
+    function saveToHistory(seed, thumbUrl, frames) {
       const id = Date.now() + '_' + Math.floor(Math.random() * 1000);
-      state.history.unshift({ id, seed, dataUrl });
+      state.history.unshift({ id, seed, thumbUrl, frames });
       if (state.history.length > 12) state.history.pop();
       state.activeHistId = id;
       renderHistory();
@@ -1379,7 +1894,7 @@
         btn.type = 'button';
         btn.className = 'hist-item' + (item.id === state.activeHistId ? ' active' : '');
         const img = document.createElement('img');
-        img.src = item.dataUrl;
+        img.src = item.thumbUrl;
         img.alt = String(item.seed);
         btn.appendChild(img);
         btn.addEventListener('click', () => {
@@ -1387,14 +1902,38 @@
           state.activeHistId = item.id;
           seedInput.value = item.seed;
           state.seed = item.seed;
-          const restore = new Image();
-          restore.onload = () => {
-            outCtx.drawImage(restore, 0, 0, outputCanvas.width, outputCanvas.height);
-            outputCanvas.classList.add('visible');
-            stageEmpty.style.display = 'none';
-            downloadBtn.disabled = false;
-          };
-          restore.src = item.dataUrl;
+          state.hasOutput = true;
+          downloadBtn.disabled = false;
+
+          if (item.frames && item.frames.length === 4) {
+            state.gridSize = 2;
+            document.querySelectorAll('#gridSelector .seg-btn').forEach((b) => {
+              b.classList.toggle('active', b.getAttribute('data-grid') === '2');
+            });
+            syncStageMode();
+            item.frames.forEach((url, idx) => {
+              const rImg = new Image();
+              rImg.onload = () => {
+                carouselCtxs[idx].drawImage(rImg, 0, 0, carouselCanvases[idx].width, carouselCanvases[idx].height);
+                carouselItems[idx].classList.add('filled');
+              };
+              rImg.src = url;
+            });
+            setCarouselActive(0);
+          } else {
+            state.gridSize = 1;
+            document.querySelectorAll('#gridSelector .seg-btn').forEach((b) => {
+              b.classList.toggle('active', b.getAttribute('data-grid') === '1');
+            });
+            syncStageMode();
+            const rImg = new Image();
+            rImg.onload = () => {
+              outCtx.drawImage(rImg, 0, 0, outputCanvas.width, outputCanvas.height);
+              outputCanvas.classList.add('visible');
+              stageEmpty.style.display = 'none';
+            };
+            rImg.src = item.thumbUrl;
+          }
           renderHistory();
         });
         historyStrip.appendChild(btn);
@@ -1419,6 +1958,8 @@
     }
 
     function initRuntime() {
+      syncStageMode();
+      setCarouselActive(0);
       if (!window.ort) {
         topStatus.textContent = 'Нет сети';
         log('Не загружен onnxruntime-web', true);
@@ -1452,13 +1993,18 @@
     });
 
     downloadBtn.addEventListener('click', () => {
+      if (!state.hasOutput) return;
       haptic(12);
-      const a = document.createElement('a');
+      const targetCanvas = state.gridSize === 2
+        ? carouselCanvases[state.activeCarouselIdx]
+        : outputCanvas;
       const isJpg = state.jpegCrunch > 0;
+      const a = document.createElement('a');
       a.href = isJpg
-        ? outputCanvas.toDataURL('image/jpeg', Math.max(0.08, 0.85 - (state.jpegCrunch / 100) * 0.75))
-        : outputCanvas.toDataURL('image/png');
-      a.download = `cifar10-${state.seed}.${isJpg ? 'jpg' : 'png'}`;
+        ? targetCanvas.toDataURL('image/jpeg', Math.max(0.08, 0.85 - (state.jpegCrunch / 100) * 0.75))
+        : targetCanvas.toDataURL('image/png');
+      const suffix = state.gridSize === 2 ? `-${state.activeCarouselIdx + 1}` : '';
+      a.download = `cifar10-${state.seed}${suffix}.${isJpg ? 'jpg' : 'png'}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1526,6 +2072,7 @@
       haptic(10);
       state.gridSize = parseInt(btn.getAttribute('data-grid'), 10);
       document.querySelectorAll('#gridSelector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      syncStageMode();
     });
 
     document.getElementById('backendSelector').addEventListener('click', async (e) => {
@@ -1569,6 +2116,7 @@
       });
     }
 
+    bindSwitch(parallelSwitch, 'parallelGen');
     bindSwitch(blurSwitch, 'blurUpscale');
     bindSwitch(autoSeedSwitch, 'autoSeed');
 
